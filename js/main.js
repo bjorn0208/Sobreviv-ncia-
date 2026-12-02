@@ -1328,6 +1328,7 @@ class Game {
     this.setupLights();
     this.world = new World(this);
     this.player = new Player(this, this.world.spawns.player.clone());
+    this.ensureSafeSpawn();
     this.zombies = [];
     this.npcs = [];
     this.spawnInitialEntities();
@@ -1348,6 +1349,18 @@ class Game {
 
     this.animate = this.animate.bind(this);
     requestAnimationFrame(this.animate);
+  }
+
+  ensureSafeSpawn() {
+    const p = this.player.pos;
+    if (!this.world.collides(p.x, p.z, this.player.radius)) return;
+    for (let r = 1; r < 30; r += 1) {
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+        const x = p.x + Math.cos(a) * r;
+        const z = p.z + Math.sin(a) * r;
+        if (!this.world.collides(x, z, this.player.radius)) { p.x = x; p.z = z; this.player.group.position.copy(p); return; }
+      }
+    }
   }
 
   setupLights() {
@@ -1388,6 +1401,7 @@ class Game {
 
   start() {
     this.loadGame();
+    this.ensureSafeSpawn();
     this.syncWeatherVisuals();
     this.initAudio();
     this.state = 'playing';
