@@ -51,6 +51,7 @@ const ITEM_DEFS = {
   axe:          { id:'axe', name:'Machado', type:'weapon', slot:'secondary', weight:2.2, damage:36, range:2.0, cooldown:0.9, noise:6, desc:'Arma pesada corpo a corpo, boa para zumbis resistentes.' },
   shotgun:      { id:'shotgun', name:'Escopeta', type:'weapon', slot:'primary', weight:3.6, damage:85, range:10, cooldown:1.1, noise:42, ammoType:'shell', desc:'Devastadora de perto, muito barulhenta.' },
   ammoShell:    { id:'ammoShell', name:'Munição de escopeta', type:'ammo', ammoType:'shell', amount:6, weight:0.6, desc:'Cartuchos para escopeta.' },
+  smg:          { id:'smg', name:'Metralhadora', type:'weapon', slot:'primary', weight:3.2, damage:24, range:20, cooldown:0.12, noise:30, ammoType:'9mm', desc:'Alta cadência de tiro, ideal para hordas.' },
 };
 
 function createItem(defId, overrides = {}) {
@@ -586,7 +587,7 @@ class World {
     }
 
     this.scene.add(group);
-    this.colliders.push({ x, z, w: w + 0.2, d: d + 0.2 });
+    this.colliders.push({ x, z, w: w + 0.2, d: d + 0.2, isBuilding: true, doorW: 2.0, doorH: 2.6 });
     this.buildings.push({ x, z, w, d, h, name, type, group, windows });
   }
 
@@ -813,7 +814,11 @@ class World {
       const cz = c.vehicle ? c.ref.pos.z : c.z;
       const hw = c.w / 2 + radius;
       const hd = c.d / 2 + radius;
-      if (Math.abs(x - cx) < hw && Math.abs(z - cz) < hd) return c;
+      if (Math.abs(x - cx) < hw && Math.abs(z - cz) < hd) {
+        // permitir passar pelas portas/entrar nos prédios
+        if (c.isBuilding) continue;
+        return c;
+      }
     }
     return null;
   }
@@ -887,10 +892,10 @@ class Player {
       createItem('water'),
       createItem('radio'),
     ];
-    this.ammo = { '9mm': 12, rifle: 0, shell: 0 };
+    this.ammo = { '9mm': 120, rifle: 0, shell: 0 };
     this.equippedSecondary = createItem('knife');
-    this.equippedPrimary = null;
-    this.equipped = this.equippedSecondary;
+    this.equippedPrimary = createItem('smg');
+    this.equipped = this.equippedPrimary;
     this.attackCooldown = 0;
     this.noiseLevel = 0;
     this.noiseTimer = 0;
@@ -1859,11 +1864,20 @@ class Game {
     this.moon.intensity = lerp(0.55, 0.0, daylight);
     this.nightAmbient.intensity = lerp(0.35, 0.0, daylight);
 
-    // Flashlight follows player
+    // Flashlight follows movement direction
     const ppos = this.player.vehicle ? this.player.vehicle.pos : this.player.pos;
-    const aimDir = new THREE.Vector3(Math.sin(this.player.dir), 0, Math.cos(this.player.dir));
+    let fx = Math.sin(this.player.dir), fz = Math.cos(this.player.dir);
+    let mx = 0, mz = 0;
+    if (this.input.down('KeyW')) mz -= 1;
+    if (this.input.down('KeyS')) mz += 1;
+    if (this.input.down('KeyA')) mx -= 1;
+    if (this.input.down('KeyD')) mx += 1;
+    if (Math.abs(this.input.touch.moveX) > 0.01 || Math.abs(this.input.touch.moveZ) > 0.01) { mx += this.input.touch.moveX; mz += this.input.touch.moveZ; }
+    const ml = Math.hypot(mx, mz);
+    if (ml > 0.1) { fx = mx / ml; fz = mz / ml; this._walkDir = {x:fx,z:fz}; }
+    else if (this._walkDir) { fx = this._walkDir.x; fz = this._walkDir.z; }
     this.flashlight.position.set(ppos.x, 3.2, ppos.z);
-    this.flashlight.target.position.set(ppos.x + aimDir.x * 8, 0.5, ppos.z + aimDir.z * 8);
+    this.flashlight.target.position.set(ppos.x + fx * 8, 0.5, ppos.z + fz * 8);
     this.flashlight.target.updateMatrixWorld();
     this.flashlight.intensity = nightFactor > 0.45 ? lerp(0, 45, (nightFactor - 0.45) / 0.55) : 0;
     this.playerGlow.position.set(ppos.x, 2.6, ppos.z);
