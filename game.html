@@ -24,52 +24,29 @@
     <canvas id="game-canvas"></canvas>
 
     <div id="hud" class="hud hidden">
-      <div class="hud-left">
-        <div class="brand">
-          <span class="brand-title">DEAD ZONE</span>
-          <span class="brand-sub">SURVIVAL PROTOTYPE</span>
+      <div class="hud-topbar">
+        <div class="hud-title">DEAD ZONE <span>SURVIVAL</span></div>
+        <div class="hud-stats">
+          <div class="stat-pill"><span>VIDA</span><div class="bar"><div id="bar-health" class="bar-fill health"></div></div><b id="val-health">100</b></div>
+          <div class="stat-pill"><span>FOME</span><div class="bar"><div id="bar-hunger" class="bar-fill hunger"></div></div><b id="val-hunger">100</b></div>
+          <div class="stat-pill"><span>SEDE</span><div class="bar"><div id="bar-thirst" class="bar-fill thirst"></div></div><b id="val-thirst">100</b></div>
+          <div class="stat-pill"><span>ENERGIA</span><div class="bar"><div id="bar-energy" class="bar-fill energy"></div></div><b id="val-energy">100</b></div>
+          <div class="stat-pill"><span>TEMP</span><div class="bar"><div id="bar-temp" class="bar-fill temp"></div></div><b id="val-temp">37°</b></div>
         </div>
-        <div class="stat-bars">
-          <div class="stat-row"><span class="stat-label">VIDA</span><div class="bar"><div id="bar-health" class="bar-fill health"></div></div><span id="val-health" class="stat-val">100</span></div>
-          <div class="stat-row"><span class="stat-label">FOME</span><div class="bar"><div id="bar-hunger" class="bar-fill hunger"></div></div><span id="val-hunger" class="stat-val">100</span></div>
-          <div class="stat-row"><span class="stat-label">SEDE</span><div class="bar"><div id="bar-thirst" class="bar-fill thirst"></div></div><span id="val-thirst" class="stat-val">100</span></div>
-          <div class="stat-row"><span class="stat-label">ENERGIA</span><div class="bar"><div id="bar-energy" class="bar-fill energy"></div></div><span id="val-energy" class="stat-val">100</span></div>
-          <div class="stat-row"><span class="stat-label">TEMP</span><div class="bar"><div id="bar-temp" class="bar-fill temp"></div></div><span id="val-temp" class="stat-val">37°</span></div>
+        <div class="hud-info">
+          <div id="time-panel" class="panel-chip">Dia 1 • 08:00 • Céu limpo</div>
+          <div id="zone-panel" class="panel-chip">Zona: Vila Norte</div>
+          <div id="objective-panel" class="panel-chip">Objetivo: Explore e sobreviva</div>
+          <div class="panel-chip">Arma: <b id="weapon-name">Faca</b></div>
+          <div class="panel-chip">Munição: <b id="ammo-name">—</b></div>
+          <div class="panel-chip">Ruído: <b id="noise-name">Baixo</b></div>
+          <div class="panel-chip">Veículo: <b id="vehicle-name">A pé</b></div>
         </div>
         <div id="status-effects" class="status-effects"></div>
+        <div class="hud-minimap"><canvas id="minimap" width="140" height="140"></canvas></div>
       </div>
-
-      <div class="hud-top">
-        <div id="time-panel" class="panel-chip">Dia 1 • 08:00 • Céu limpo</div>
-        <div id="zone-panel" class="panel-chip">Zona: Bairro Residencial</div>
-        <div id="objective-panel" class="panel-chip">Objetivo: Explore e sobreviva</div>
-      </div>
-
-      <div class="hud-right">
-        <div class="minimap-wrap">
-          <canvas id="minimap" width="180" height="180"></canvas>
-          <div class="minimap-label">MAPA</div>
-        </div>
-        <div class="status-panel">
-          <div class="status-line"><span>Arma</span><strong id="weapon-name">Faca</strong></div>
-          <div class="status-line"><span>Munição</span><strong id="ammo-name">—</strong></div>
-          <div class="status-line"><span>Ruído</span><strong id="noise-name">Baixo</strong></div>
-          <div class="status-line"><span>Veículo</span><strong id="vehicle-name">A pé</strong></div>
-        </div>
-      </div>
-
       <div class="hud-bottom">
         <div id="prompt" class="prompt hidden"></div>
-        <div class="help-bar">
-          <span><kbd>WASD</kbd> mover</span>
-          <span><kbd>Mouse</kbd> mirar</span>
-          <span><kbd>Clique</kbd> atacar/atirar</span>
-          <span><kbd>E</kbd> interagir</span>
-          <span><kbd>I</kbd> inventário</span>
-          <span><kbd>F</kbd> veículo</span>
-          <span><kbd>Shift</kbd> correr</span>
-          <span><kbd>Ctrl</kbd> agachar</span>
-        </div>
       </div>
     </div>
 
@@ -106,25 +83,14 @@
       </div>
     </div>
 
-    <div id="overlay" class="overlay">
-      <div class="menu-card">
-        <p class="eyebrow">JOGO 3D DE SOBREVIVÊNCIA PÓS-APOCALÍPTICA</p>
+    <div id="overlay" class="overlay start-overlay">
+      <div class="menu-card start-card">
+        <p class="eyebrow">DEAD ZONE: SURVIVAL</p>
         <h1>DEAD ZONE<br><span>SURVIVAL</span></h1>
-        <p class="menu-text">
-          Explore um mundo devastado, saqueie construções, gerencie recursos, evite hordas e decida em quem confiar.
-          Cada bala, cada lata de comida e cada decisão importa.
-        </p>
-        <div class="menu-grid">
-          <div class="menu-feature"><strong>Mundo aberto</strong><span>Cidades, estradas, veículos e abrigos abandonados.</span></div>
-          <div class="menu-feature"><strong>Sobrevivência</strong><span>Fome, sede, energia, ferimentos e recursos limitados.</span></div>
-          <div class="menu-feature"><strong>Perigo dinâmico</strong><span>Zumbis reagem a som; sobreviventes podem ajudar ou trair.</span></div>
-          <div class="menu-feature"><strong>Progressão</strong><span>Loot, inventário, veículos, combate e ciclo dia/noite.</span></div>
-        </div>
         <div class="menu-actions">
-          <button id="start-game" class="btn primary">Iniciar sobrevivência</button>
+          <button id="start-game" class="btn primary start-btn">INICIAR</button>
           <button id="resume-game" class="btn hidden">Continuar</button>
         </div>
-        <p class="menu-hint">Protótipo jogável em Three.js. Para melhor resultado, rode com um servidor local.</p>
       </div>
     </div>
 

@@ -169,3 +169,42 @@ kbd { padding: 1px 5px; border: 1px solid rgba(255,255,255,0.18); background: rg
   .brand-sub { display: none; }
   .menu-card { padding: 22px; }
 }
+
+
+/* New HUD layout */
+.hud-topbar { position:absolute; top:max(8px, env(safe-area-inset-top)); left:max(8px, env(safe-area-inset-left)); right:max(8px, env(safe-area-inset-right)); background:rgba(12,15,18,.72); border:1px solid rgba(255,255,255,.08); backdrop-filter:blur(8px); padding:8px 10px; z-index:15; }
+.hud-title { font-size:14px; font-weight:800; letter-spacing:.08em; color:#fff; margin-bottom:6px; }
+.hud-title span { color:var(--accent); }
+.hud-stats { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:6px; margin-bottom:6px; }
+.stat-pill { display:grid; grid-template-columns:auto 1fr auto; gap:6px; align-items:center; font-size:10px; color:var(--muted); background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.05); padding:4px 6px; }
+.stat-pill span { letter-spacing:.05em; }
+.stat-pill b { color:#fff; font-weight:600; min-width:28px; text-align:right; }
+.stat-pill .bar { height:8px; }
+.hud-info { display:flex; flex-wrap:wrap; gap:6px; }
+.hud-info .panel-chip { padding:4px 8px; font-size:11px; }
+.hud-topbar .status-effects { margin-top:6px; }
+.hud-bottom { left:50%; bottom:max(12px, env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(700px, calc(100vw - 24px)); display:flex; flex-direction:column; gap:8px; align-items:center; z-index:15; pointer-events:none; }
+.hud-bottom .prompt { pointer-events:auto; }
+.start-card { text-align:center; padding:40px 28px; }
+.start-btn { font-size:20px; padding:16px 36px; min-width:220px; letter-spacing:.08em; }
+
+@media (max-width: 900px) {
+  .hud-stats { grid-template-columns:repeat(3, minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .hud-stats { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .hud-title { font-size:13px; }
+  .hud-info .panel-chip { font-size:10px; padding:3px 6px; }
+  .touch-controls .joystick { width:120px; height:120px; }
+  .touch-actions { grid-template-columns:repeat(3, 52px); }
+  .touch-btn { width:52px; height:52px; font-size:10px; }
+  .touch-btn.fire { width:66px; height:66px; }
+}
+
+.hud-topbar { padding-right: 160px; min-height: 120px; }
+.hud-minimap { position:absolute; top:8px; right:8px; width:140px; height:140px; border:1px solid rgba(255,255,255,.1); background:rgba(0,0,0,.3); }
+.hud-minimap canvas { width:100%; height:100%; display:block; }
+@media (max-width: 700px) {
+  .hud-topbar { padding-right: 100px; min-height: 100px; }
+  .hud-minimap { width:88px; height:88px; }
+}

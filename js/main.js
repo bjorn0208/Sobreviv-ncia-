@@ -202,7 +202,7 @@ class UI {
   showHUD(show) {
     this.el.hud.classList.toggle('hidden', !show);
     const tc = document.getElementById('touch-controls');
-    if (tc) tc.classList.toggle('hidden', !show || !this.game.input.isTouch);
+    if (tc) tc.classList.toggle('hidden', !show);
   }
   showOverlay(show) { this.el.overlay.classList.toggle('hidden', !show); }
   showDeath(show, reason) {
@@ -1874,7 +1874,9 @@ class Game {
 
   updateMinimap() {
     const canvas = document.getElementById('minimap');
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
+    if (!ctx) return;
     const w = canvas.width, h = canvas.height;
     ctx.clearRect(0,0,w,h);
     ctx.fillStyle = 'rgba(20,24,20,0.95)';
