@@ -2416,7 +2416,7 @@ class Game {
     this.updateAudio(dt);
     // Free Fire style: drag to look (before aim/player update so dir isn't overwritten)
     if (this.input.touch.lookDeltaX) {
-      this.player.dir += this.input.touch.lookDeltaX * 0.006;
+      this.player.dir -= this.input.touch.lookDeltaX * 0.006;
       this.input.touch.lookDeltaX = 0;
     }
     this.updateAim();
