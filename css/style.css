@@ -267,5 +267,6 @@ kbd { padding: 1px 5px; border: 1px solid rgba(255,255,255,0.18); background: rg
 #touch-controls .joystick, #touch-controls .touch-btn { transition: opacity .15s ease; }
 #touch-controls { opacity: 0.96; }
 
-.look-area { width: 180px; height: 180px; border: 1px dashed rgba(255,255,255,.18); background: rgba(255,255,255,.03); color: rgba(255,255,255,.45); display:flex; align-items:center; justify-content:center; font-size:12px; text-align:center; pointer-events:auto; touch-action:none; user-select:none; }
-@media (max-width:640px){ .look-area{ width:150px; height:150px; font-size:11px; } }
+.look-area { position: absolute; top: 0; right: 0; width: 55%; height: 100%; border: none; background: transparent; color: transparent; pointer-events:auto; touch-action:none; user-select:none; z-index: 1; }
+.touch-right { z-index: 2; }
+.touch-right .touch-actions { position: relative; z-index: 3; }
