@@ -351,6 +351,7 @@ class World {
     this.lootContainers = [];
     this.vehicles = [];
     this.roads = [];
+    this.streetLights = [];
     this.spawns = { zombies: [], npcs: [], player: new THREE.Vector3(0, 0, 8) };
     this.buildings = [];
     this.groundY = 0;
@@ -753,9 +754,11 @@ class World {
     const g = new THREE.Group(); g.position.set(x,0,z);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,4.2,6), new THREE.MeshStandardMaterial({color:0x4a4a4a, roughness:0.7, metalness:0.6}));
     pole.position.y=2.1; pole.castShadow=false; g.add(pole);
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.12,0.25), new THREE.MeshStandardMaterial({color:0x888888, emissive:0x332200, emissiveIntensity:0.2}));
+    const lampMat = new THREE.MeshStandardMaterial({color:0x888888, emissive:0xffcc66, emissiveIntensity:0.15});
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.12,0.25), lampMat);
     lamp.position.set(0.18,4.15,0); g.add(lamp);
     this.scene.add(g); this.colliders.push({x,z,w:0.3,d:0.3});
+    this.streetLights.push({ mat: lampMat, x, z });
   }
   addBarricade(x, z) {
     const g = new THREE.Group(); g.position.set(x,0,z); g.rotation.y = rand(0,TAU);
@@ -1420,6 +1423,18 @@ class Game {
     this.moon = new THREE.DirectionalLight(0x7fa7ff, 0.0);
     this.moon.position.set(-20, 40, -20);
     this.scene.add(this.moon);
+
+    // Premium night lighting
+    this.flashlight = new THREE.SpotLight(0xfff2d0, 0, 35, Math.PI / 6, 0.35, 1.2);
+    this.flashlight.position.set(0, 5, 0);
+    this.flashlight.target.position.set(0, 0, 5);
+    this.scene.add(this.flashlight);
+    this.scene.add(this.flashlight.target);
+    this.playerGlow = new THREE.PointLight(0xffe6b0, 0, 10, 2);
+    this.playerGlow.position.set(0, 2.5, 0);
+    this.scene.add(this.playerGlow);
+    this.nightAmbient = new THREE.AmbientLight(0x1a2540, 0);
+    this.scene.add(this.nightAmbient);
   }
 
   spawnInitialEntities() {
@@ -1717,9 +1732,22 @@ class Game {
     this.sun.target.updateMatrixWorld();
 
     let daylight = clamp(Math.sin(sunAngle), 0, 1);
-    this.sun.intensity = lerp(0.05, 1.25, daylight);
-    this.hemi.intensity = lerp(0.15, 0.75, daylight);
-    this.moon.intensity = lerp(0.25, 0, daylight);
+    const nightFactor = 1 - daylight;
+    this.sun.intensity = lerp(0.02, 1.25, daylight);
+    this.hemi.intensity = lerp(0.08, 0.72, daylight);
+    this.moon.intensity = lerp(0.45, 0.0, daylight);
+    this.nightAmbient.intensity = lerp(0.22, 0.0, daylight);
+
+    // Flashlight follows player
+    const ppos = this.player.vehicle ? this.player.vehicle.pos : this.player.pos;
+    const aimDir = new THREE.Vector3(Math.sin(this.player.dir), 0, Math.cos(this.player.dir));
+    this.flashlight.position.set(ppos.x, 3.2, ppos.z);
+    this.flashlight.target.position.set(ppos.x + aimDir.x * 8, 0.5, ppos.z + aimDir.z * 8);
+    this.flashlight.target.updateMatrixWorld();
+    this.flashlight.intensity = nightFactor > 0.45 ? lerp(0, 55, (nightFactor - 0.45) / 0.55) : 0;
+    this.playerGlow.position.set(ppos.x, 2.6, ppos.z);
+    this.playerGlow.intensity = nightFactor > 0.4 ? 0.8 * nightFactor : 0.05;
+
     const nightGlow = daylight < 0.35;
     if (!this._windowTick) this._windowTick = 0;
     this._windowTick -= 1/60;
@@ -1727,17 +1755,23 @@ class Game {
       this._windowTick = 2.0;
       for (const b of this.world.buildings) {
         if (!b.windows) continue;
-        for (const m of b.windows) m.emissiveIntensity = nightGlow ? (chance(0.45) ? rand(0.3, 1.1) : 0.02) : 0.02;
+        for (const m of b.windows) m.emissiveIntensity = nightGlow ? (chance(0.45) ? rand(0.5, 1.8) : 0.03) : 0.02;
+      }
+      for (const sl of (this.world.streetLights || [])) {
+        sl.mat.emissiveIntensity = nightGlow ? (chance(0.85) ? rand(1.2, 2.2) : 0.1) : 0.1;
       }
     }
 
     const skyDay = new THREE.Color(0x8ea3b0);
-    const skyNight = new THREE.Color(0x0a1018);
-    const sky = skyNight.clone().lerp(skyDay, daylight);
+    const skyNight = new THREE.Color(0x05080d);
+    const skyDusk = new THREE.Color(0x2a3442);
+    let sky = skyNight.clone().lerp(skyDusk, clamp(daylight * 2, 0, 1));
+    sky = sky.lerp(skyDay, clamp((daylight - 0.5) * 2, 0, 1));
     this.scene.background = sky;
     this.scene.fog.color.copy(sky);
-    const weatherDensity = this.weather.type === 'storm' ? 0.02 : this.weather.type === 'rain' ? 0.016 : this.weather.type === 'fog' ? 0.028 : 0.011;
-    this.scene.fog.density = lerp(0.022, weatherDensity, daylight * 0.7 + 0.3);
+    const weatherDensity = this.weather.type === 'storm' ? 0.022 : this.weather.type === 'rain' ? 0.017 : this.weather.type === 'fog' ? 0.03 : 0.011;
+    this.scene.fog.density = lerp(0.028, weatherDensity, daylight * 0.7 + 0.3);
+    this.renderer.toneMappingExposure = lerp(0.85, 1.08, daylight);
   }
 
   updateAim() {
