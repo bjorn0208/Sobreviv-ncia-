@@ -1087,7 +1087,7 @@ class Player {
       p.lLeg.rotation.x *= 0.8; p.rLeg.rotation.x *= 0.8; p.lArm.rotation.x *= 0.8; p.rArm.rotation.x *= 0.8;
     }
 
-    if (aimPoint) {
+    if (aimPoint && !input.isTouch) {
       this.dir = Math.atan2(aimPoint.x - this.pos.x, aimPoint.z - this.pos.z);
     }
     this.group.position.copy(this.pos);
@@ -2414,12 +2414,12 @@ class Game {
     this.updateMission(dt);
     this.updateFogMap();
     this.updateAudio(dt);
-    this.updateAim();
-    // Free Fire style: drag to look
+    // Free Fire style: drag to look (before aim/player update so dir isn't overwritten)
     if (this.input.touch.lookDeltaX) {
       this.player.dir += this.input.touch.lookDeltaX * 0.006;
       this.input.touch.lookDeltaX = 0;
     }
+    this.updateAim();
     this.player.update(dt, this.input, this.aimPoint);
     this.updateBuildingVisibility();
     this.updateBullets(dt);
