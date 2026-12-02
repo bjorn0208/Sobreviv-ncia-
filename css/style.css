@@ -110,8 +110,8 @@ kbd { padding: 1px 5px; border: 1px solid rgba(255,255,255,0.18); background: rg
 .slot strong { font-size: 13px; color: #fff; font-weight: 600; }
 .inv-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
-.notifications { position: absolute; top: 86px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; width: min(520px, calc(100vw - 32px)); pointer-events: none; }
-.notice { padding: 10px 14px; background: rgba(10,13,16,0.88); border: 1px solid rgba(255,255,255,0.1); color: #f2f5f7; font-size: 13px; text-align: center; animation: notice-in .2s ease; box-shadow: var(--shadow); }
+.notifications { position: absolute; top: max(140px, calc(env(safe-area-inset-top) + 140px)); right: max(10px, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 20px)); pointer-events: none; z-index: 40; }
+.notice { padding: 10px 12px; background: rgba(10,13,16,0.9); border: 1px solid rgba(255,255,255,0.1); color: #f2f5f7; font-size: 12px; text-align: left; animation: notice-in .2s ease; box-shadow: var(--shadow); }
 .notice.warn { border-color: rgba(199,75,61,0.5); color: #ffd5d0; }
 .notice.good { border-color: rgba(106,168,79,0.5); color: #ddf0d6; }
 @keyframes notice-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }

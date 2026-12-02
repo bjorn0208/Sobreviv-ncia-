@@ -235,7 +235,7 @@ class UI {
     div.className = `notice ${type}`.trim();
     div.textContent = msg;
     this.el.notifications.appendChild(div);
-    setTimeout(() => { div.style.opacity = '0'; div.style.transition = 'opacity .3s'; }, 2600);
+    setTimeout(() => { div.style.opacity = '0'; div.style.transition = 'opacity .3s'; }, 2700);
     setTimeout(() => div.remove(), 3000);
   }
 
