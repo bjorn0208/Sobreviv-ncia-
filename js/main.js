@@ -131,8 +131,30 @@ class Input {
       el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
     };
 
-    bindJoy('joy-move', 'joy-move-knob', (x, y) => { this.touch.moveX = x; this.touch.moveZ = y; }, () => { this.touch.moveX = 0; this.touch.moveZ = 0; });
-    bindJoy('joy-aim', 'joy-aim-knob', (x, y) => { this.touch.aimX = x; this.touch.aimZ = y; this.touch.aimActive = Math.hypot(x,y) > 0.15; }, () => { this.touch.aimX = 0; this.touch.aimZ = 0; this.touch.aimActive = false; });
+    bindJoy('joy-move', 'joy-move-knob', (x, y) => { this.touch.moveX = 0; this.touch.moveZ = y; }, () => { this.touch.moveX = 0; this.touch.moveZ = 0; });
+    // Free Fire style look: drag on look area
+    const lookArea = document.getElementById('look-area');
+    if (lookArea) {
+      let lookId = null, lastX = 0, lastY = 0;
+      lookArea.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        const t = e.changedTouches[0];
+        lookId = t.identifier; lastX = t.clientX; lastY = t.clientY;
+      }, { passive: false });
+      lookArea.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier !== lookId) continue;
+          const dx = t.clientX - lastX;
+          const dy = t.clientY - lastY;
+          lastX = t.clientX; lastY = t.clientY;
+          this.touch.lookDeltaX = (this.touch.lookDeltaX || 0) + dx;
+          this.touch.lookDeltaY = (this.touch.lookDeltaY || 0) + dy;
+        }
+      }, { passive: false });
+      const lookEnd = (e) => { for (const t of e.changedTouches) if (t.identifier === lookId) { lookId = null; } };
+      lookArea.addEventListener('touchend', lookEnd); lookArea.addEventListener('touchcancel', lookEnd);
+    }
 
     const bindBtn = (id, onDown, onUp) => {
       const el = document.getElementById(id);
@@ -1027,9 +1049,11 @@ class Player {
     if (input.down('KeyS')) mz += 1;
     if (input.down('KeyA')) mx -= 1;
     if (input.down('KeyD')) mx += 1;
-    if (Math.abs(input.touch.moveX) > 0.01 || Math.abs(input.touch.moveZ) > 0.01) {
-      mx += input.touch.moveX;
-      mz += input.touch.moveZ;
+    // Touch: forward/back relative to facing direction (Free Fire style)
+    if (Math.abs(input.touch.moveZ) > 0.01) {
+      const fwd = -input.touch.moveZ; // up on joystick = forward
+      mx += Math.sin(this.dir) * fwd;
+      mz += Math.cos(this.dir) * fwd;
     }
     const len = Math.hypot(mx, mz) || 1;
     if (len > 1) { mx /= len; mz /= len; }
@@ -2035,15 +2059,9 @@ class Game {
   }
 
   updateAim() {
-    if (this.input.touch.aimActive) {
-      const p = this.player.vehicle ? this.player.vehicle.pos : this.player.pos;
-      this.aimPoint.set(p.x + this.input.touch.aimX * 10, 0, p.z + this.input.touch.aimZ * 10);
-      return;
-    }
     if (this.input.isTouch) {
-      // on touch without aim stick, aim forward
       const p = this.player.vehicle ? this.player.vehicle.pos : this.player.pos;
-      this.aimPoint.set(p.x + Math.sin(this.player.dir) * 8, 0, p.z + Math.cos(this.player.dir) * 8);
+      this.aimPoint.set(p.x + Math.sin(this.player.dir) * 10, 0, p.z + Math.cos(this.player.dir) * 10);
       return;
     }
     this.raycaster.setFromCamera(this.input.mouseNdc, this.camera);
@@ -2391,6 +2409,11 @@ class Game {
     this.updateFogMap();
     this.updateAudio(dt);
     this.updateAim();
+    // Free Fire style: drag to look
+    if (this.input.touch.lookDeltaX) {
+      this.player.dir += this.input.touch.lookDeltaX * 0.005;
+      this.input.touch.lookDeltaX = 0;
+    }
     this.player.update(dt, this.input, this.aimPoint);
     this.updateBuildingVisibility();
     this.updateBullets(dt);
