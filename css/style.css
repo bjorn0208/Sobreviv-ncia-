@@ -240,3 +240,20 @@ kbd { padding: 1px 5px; border: 1px solid rgba(255,255,255,0.18); background: rg
   .hud-info .panel-chip { font-size:9px; padding:2px 4px; }
   .hud-minimap { width:70px; height:70px; top:4px; right:4px; }
 }
+
+
+/* HUD toggle */
+.hud-toggle {
+  position:absolute; left:8px; top:6px; width:28px; height:28px;
+  border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.06); color:#fff;
+  cursor:pointer; font-size:14px; line-height:1; z-index:5;
+}
+.hud-toggle:hover { background:rgba(255,255,255,.12); }
+.hud-topbar { padding-left:44px; }
+.hud-topbar.collapsed .hud-stats,
+.hud-topbar.collapsed .hud-info,
+.hud-topbar.collapsed .status-effects,
+.hud-topbar.collapsed .hud-minimap { display:none !important; }
+.hud-topbar.collapsed { min-height:0; padding-top:6px; padding-bottom:6px; padding-right:8px; }
+.hud-topbar.collapsed .hud-title { margin-bottom:0; }
+.hud-topbar.collapsed .hud-toggle { transform: rotate(180deg); }

@@ -15,8 +15,8 @@ const dist2D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 const CONFIG = {
   worldSize: 220,
-  cameraOffset: new THREE.Vector3(0, 24, 18),
-  cameraLookOffset: new THREE.Vector3(0, 0, -2),
+  cameraOffset: new THREE.Vector3(0, 32, 32),
+  cameraLookOffset: new THREE.Vector3(0, 0, 0),
   dayLength: 8 * 60, // segundos para ciclo completo
   maxZombies: 28,
   maxNpcs: 5,
@@ -183,6 +183,8 @@ class UI {
     document.getElementById('resume-game').onclick = () => game.resume();
     document.getElementById('restart-game').onclick = () => game.restart();
     document.getElementById('close-inventory').onclick = () => game.toggleInventory(false);
+    const hudToggle = document.getElementById('toggle-hud');
+    if (hudToggle) hudToggle.onclick = () => document.getElementById('hud-topbar')?.classList.toggle('collapsed');
     document.getElementById('btn-use').onclick = () => game.useSelectedItem();
     document.getElementById('btn-equip').onclick = () => game.equipSelectedItem();
     document.getElementById('btn-drop').onclick = () => game.dropSelectedItem();
@@ -1298,8 +1300,10 @@ class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
 
-    this.camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 300);
-    this.camera.position.set(0, 24, 18);
+    this.camZoom = 28; // world units visible vertically
+    this.camera = this.createCamera();
+    this.camera.position.set(0, 30, 30);
+    this.camera.lookAt(0, 0, 0);
 
     this.clock = new THREE.Clock();
     this.input = new Input(this.canvas);
@@ -1330,6 +1334,11 @@ class Game {
 
     window.addEventListener('resize', () => this.onResize());
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
+    window.addEventListener('wheel', (e) => {
+      if (this.state !== 'playing' && this.state !== 'paused') return;
+      this.camZoom = clamp(this.camZoom + e.deltaY * 0.02, 14, 50);
+      this.onResize();
+    }, { passive: true });
 
     this.ui.updateStats(this.player);
     this.ui.updateStatus(this.player, this);
@@ -1412,8 +1421,21 @@ class Game {
     this.ui.showDeath(true, reason);
   }
 
+  createCamera() {
+    const aspect = window.innerWidth / window.innerHeight;
+    const h = this.camZoom || 28;
+    const w = h * aspect;
+    const cam = new THREE.OrthographicCamera(-w/2, w/2, h/2, -h/2, 0.1, 500);
+    cam.zoom = 1;
+    cam.updateProjectionMatrix();
+    return cam;
+  }
+
   onResize() {
-    this.camera.aspect = window.innerWidth / window.innerHeight;
+    const aspect = window.innerWidth / window.innerHeight;
+    const h = this.camZoom || 28;
+    const w = h * aspect;
+    this.camera.left = -w/2; this.camera.right = w/2; this.camera.top = h/2; this.camera.bottom = -h/2;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
   }
