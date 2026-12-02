@@ -564,6 +564,24 @@ class World {
     door.position.set(0, 1.2, d / 2 + 0.1);
     group.add(door);
 
+    // simple interior (visible when roof hidden)
+    const interior = new THREE.Group();
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.6, d - 0.6), new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.95 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = 0.05; floor.receiveShadow = true; interior.add(floor);
+    // bed
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 1.2), new THREE.MeshStandardMaterial({ color: 0x6b4b3b, roughness: 0.9 }));
+    bed.position.set(-w/2 + 1.8, 0.25, -d/2 + 1.2); bed.castShadow = true; interior.add(bed);
+    const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 0.8), new THREE.MeshStandardMaterial({ color: 0xcfc7b8, roughness: 1 }));
+    pillow.position.set(-w/2 + 1.0, 0.55, -d/2 + 1.2); interior.add(pillow);
+    // table
+    const table = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.9), new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 0.95 }));
+    table.position.set(w/2 - 1.6, 0.35, 0); table.castShadow = true; interior.add(table);
+    // cabinet/locker
+    const cabinet = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.6, 0.6), new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.9 }));
+    cabinet.position.set(w/2 - 1.2, 0.8, -d/2 + 1.0); cabinet.castShadow = true; interior.add(cabinet);
+    interior.visible = false;
+    group.add(interior);
+
     // windows
     const windows = [];
     const cols = Math.max(2, Math.floor(w / 3.2));
@@ -584,7 +602,7 @@ class World {
 
     this.scene.add(group);
     this.colliders.push({ x, z, w: w + 0.2, d: d + 0.2, isBuilding: true, doorW: 2.0, doorH: 2.6 });
-    this.buildings.push({ x, z, w, d, h, name, type, group, windows });
+    this.buildings.push({ x, z, w, d, h, name, type, group, windows, roofMesh, interior });
   }
 
   addTree(x, z) {
@@ -1128,7 +1146,7 @@ class Player {
   }
 
   takeDamage(amount, reason) {
-    if (this.dead || this.game.shelter) return;
+    if (this.dead || this.game.shelter || this.vehicle) return;
     this.health -= amount;
     this.game.ui.notify(`-${Math.round(amount)} vida${reason ? ': ' + reason : ''}`, 'warn');
     if (this.health <= 0) {
@@ -2153,6 +2171,15 @@ class Game {
     }
   }
 
+  updateBuildingVisibility() {
+    const p = this.player.vehicle ? this.player.vehicle.pos : this.player.pos;
+    for (const b of this.world.buildings) {
+      const inside = Math.abs(p.x - b.x) < b.w/2 - 0.2 && Math.abs(p.z - b.z) < b.d/2 - 0.2;
+      if (b.roofMesh) b.roofMesh.visible = !inside;
+      if (b.interior) b.interior.visible = inside;
+    }
+  }
+
   updateMinimap() {
     const canvas = document.getElementById('minimap');
     if (!canvas) return;
@@ -2243,6 +2270,7 @@ class Game {
     this.updateAudio(dt);
     this.updateAim();
     this.player.update(dt, this.input, this.aimPoint);
+    this.updateBuildingVisibility();
 
     const clicked = this.input.consumeClick();
     const wantsFire = clicked || this.input.touch.fire || (this.input.mouseDown && this.input.isTouch);
@@ -2283,7 +2311,7 @@ class Game {
     requestAnimationFrame(this.animate);
     const dt = Math.min(this.clock.getDelta(), 0.05);
     if (this.state === 'playing') this.update(dt);
-    else if (this.state === 'paused' || this.state === 'shelter') this.updateCamera(dt);
+    else if (this.state === 'paused' || this.state === 'shelter') { this.updateCamera(dt); this.updateBuildingVisibility(); }
     this.renderer.render(this.scene, this.camera);
   }
 }
