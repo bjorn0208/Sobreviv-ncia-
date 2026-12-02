@@ -1038,33 +1038,33 @@ class Player {
 
   updateStats(dt) {
     const weather = this.game.weather?.type || 'clear';
-    this.hunger = Math.max(0, this.hunger - dt * 0.22);
-    this.thirst = Math.max(0, this.thirst - dt * (weather === 'rain' ? 0.24 : 0.32));
-    this.sleep = Math.max(0, this.sleep - dt * 0.08);
-    this.hygiene = Math.max(0, this.hygiene - dt * 0.01);
-    this.wetness = weather === 'rain' ? Math.min(100, this.wetness + dt * 2.5) : Math.max(0, this.wetness - dt * 0.8);
+    this.hunger = Math.max(0, this.hunger - dt * 0.05);
+    this.thirst = Math.max(0, this.thirst - dt * (weather === 'rain' ? 0.06 : 0.08));
+    this.sleep = Math.max(0, this.sleep - dt * 0.03);
+    this.hygiene = Math.max(0, this.hygiene - dt * 0.005);
+    this.wetness = weather === 'rain' ? Math.min(100, this.wetness + dt * 2.0) : Math.max(0, this.wetness - dt * 1.0);
 
     // temperature
     let targetTemp = 37;
     const t = this.game.getTimeInfo();
-    if (t.isNight) targetTemp -= 1.2;
-    if (weather === 'rain') targetTemp -= 1.5;
-    if (weather === 'fog') targetTemp -= 0.5;
-    if (this.wetness > 50) targetTemp -= 1.0;
-    this.temperature += (targetTemp - this.temperature) * dt * 0.02;
-    this.temperature = clamp(this.temperature, 33, 41);
+    if (t.isNight) targetTemp -= 0.8;
+    if (weather === 'rain') targetTemp -= 0.8;
+    if (weather === 'fog') targetTemp -= 0.3;
+    if (this.wetness > 60) targetTemp -= 0.6;
+    this.temperature += (targetTemp - this.temperature) * dt * 0.015;
+    this.temperature = clamp(this.temperature, 34, 40);
 
-    if (this.bleeding > 0) { this.health -= dt * this.bleeding * 0.01; this.bleeding = Math.max(0, this.bleeding - dt * 0.4); }
-    if (this.infection > 0) { this.health -= dt * this.infection * 0.008; this.infection = Math.min(100, this.infection + dt * 0.15); }
+    if (this.bleeding > 0) { this.health -= dt * this.bleeding * 0.008; this.bleeding = Math.max(0, this.bleeding - dt * 0.5); }
+    if (this.infection > 0) { this.health -= dt * this.infection * 0.004; this.infection = Math.min(100, this.infection + dt * 0.08); }
     if (this.fracture > 0) { this.speed = 3.8; } else { this.speed = 5.2; }
 
-    if (this.hunger < 15 || this.thirst < 15 || this.sleep < 10) this.energy = Math.max(0, this.energy - dt * 0.8);
-    else this.energy = Math.min(100, this.energy + dt * 0.35);
-    if (this.temperature < 35) this.health -= dt * 0.6;
-    if (this.temperature > 39.5) this.health -= dt * 0.4;
-    if (this.hunger <= 0) this.health -= dt * 1.2;
-    if (this.thirst <= 0) this.health -= dt * 1.8;
-    if (this.sleep <= 0) this.energy = Math.max(0, this.energy - dt * 1.5);
+    if (this.hunger < 15 || this.thirst < 15 || this.sleep < 10) this.energy = Math.max(0, this.energy - dt * 0.5);
+    else this.energy = Math.min(100, this.energy + dt * 0.45);
+    if (this.temperature < 35) this.health -= dt * 0.25;
+    if (this.temperature > 39.5) this.health -= dt * 0.2;
+    if (this.hunger <= 0) this.health -= dt * 0.4;
+    if (this.thirst <= 0) this.health -= dt * 0.6;
+    if (this.sleep <= 0) this.energy = Math.max(0, this.energy - dt * 1.0);
     if (this.health <= 0) { this.health = 0; this.die('Você sucumbiu às condições da zona morta.'); }
   }
 
@@ -2023,8 +2023,8 @@ class Game {
         // migrate old spawn to city
         if (Math.hypot(lx - (-55), lz - (-55)) < 5) { this.player.pos.set(5,0,5); }
         else { this.player.pos.set(lx,0,lz); }
-        this.player.health=p.health??100; this.player.hunger=p.hunger??100; this.player.thirst=p.thirst??100; this.player.energy=p.energy??100;
-        this.player.temperature=p.temperature??37; this.player.sleep=p.sleep??100; this.player.bleeding=p.bleeding??0; this.player.infection=p.infection??0; this.player.fracture=p.fracture??0;
+        this.player.health=Math.max(40, p.health??100); this.player.hunger=Math.max(35, p.hunger??100); this.player.thirst=Math.max(35, p.thirst??100); this.player.energy=Math.max(40, p.energy??100);
+        this.player.temperature=clamp(p.temperature??37,35,39); this.player.sleep=Math.max(35, p.sleep??100); this.player.bleeding=Math.min(20, p.bleeding??0); this.player.infection=Math.min(20, p.infection??0); this.player.fracture=p.fracture??0;
         if (Array.isArray(p.inventory)) this.player.inventory = p.inventory.map(id => ITEM_DEFS[id] ? createItem(id) : null).filter(Boolean);
         if (p.ammo) this.player.ammo = { ...this.player.ammo, ...p.ammo };
         if (p.skills) this.player.skills = { ...this.player.skills, ...p.skills };
