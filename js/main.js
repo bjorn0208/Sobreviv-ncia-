@@ -105,6 +105,7 @@ class Input {
       if (!el || !knob) return;
       let activeId = null;
       const maxR = 38;
+      const deadZone = 0.14;
       const update = (touch) => {
         const r = el.getBoundingClientRect();
         const cx = r.left + r.width / 2;
@@ -116,7 +117,11 @@ class Input {
         dx = dx / d * clamped;
         dy = dy / d * clamped;
         knob.style.transform = `translate(${dx}px, ${dy}px)`;
-        onChange(dx / maxR, dy / maxR);
+        let nx = dx / maxR, ny = dy / maxR;
+        const mag = Math.hypot(nx, ny);
+        if (mag < deadZone) { onChange(0, 0); return; }
+        const scaled = (mag - deadZone) / (1 - deadZone);
+        onChange(nx / mag * scaled, ny / mag * scaled);
       };
       const reset = () => { knob.style.transform = 'translate(0,0)'; onEnd(); };
       el.addEventListener('touchstart', (e) => { e.preventDefault(); const t = e.changedTouches[0]; activeId = t.identifier; update(t); }, { passive: false });
@@ -131,7 +136,7 @@ class Input {
     const bindBtn = (id, onDown, onUp) => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.addEventListener('touchstart', (e) => { e.preventDefault(); el.classList.add('active'); onDown(); }, { passive: false });
+      el.addEventListener('touchstart', (e) => { e.preventDefault(); el.classList.add('active'); navigator.vibrate?.(15); onDown(); }, { passive: false });
       const up = (e) => { e.preventDefault(); el.classList.remove('active'); onUp && onUp(); };
       el.addEventListener('touchend', up); el.addEventListener('touchcancel', up);
     };
@@ -185,6 +190,19 @@ class UI {
     document.getElementById('close-inventory').onclick = () => game.toggleInventory(false);
     const hudToggle = document.getElementById('toggle-hud');
     if (hudToggle) hudToggle.onclick = () => document.getElementById('hud-topbar')?.classList.toggle('collapsed');
+    const controlsToggle = document.getElementById('toggle-controls');
+    if (controlsToggle) {
+      const modes = ['', 'opacity-60', 'opacity-30', 'hidden-controls'];
+      let idx = 0;
+      controlsToggle.onclick = () => {
+        const tc = document.getElementById('touch-controls');
+        if (!tc) return;
+        tc.classList.remove('opacity-60','opacity-30','hidden-controls');
+        idx = (idx + 1) % modes.length;
+        if (modes[idx]) tc.classList.add(modes[idx]);
+        this.game.ui.notify(`Controles: ${['100%','60%','30%','ocultos'][idx]}`);
+      };
+    }
     document.getElementById('btn-use').onclick = () => game.useSelectedItem();
     document.getElementById('btn-equip').onclick = () => game.equipSelectedItem();
     document.getElementById('btn-drop').onclick = () => game.dropSelectedItem();

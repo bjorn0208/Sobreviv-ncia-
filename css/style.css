@@ -257,3 +257,12 @@ kbd { padding: 1px 5px; border: 1px solid rgba(255,255,255,0.18); background: rg
 .hud-topbar.collapsed { min-height:0; padding-top:6px; padding-bottom:6px; padding-right:8px; }
 .hud-topbar.collapsed .hud-title { margin-bottom:0; }
 .hud-topbar.collapsed .hud-toggle { transform: rotate(180deg); }
+
+.controls-toggle { left:40px; font-size:12px; }
+.hud-topbar { padding-left:76px; }
+#touch-controls.opacity-60 .joystick, #touch-controls.opacity-60 .touch-btn { opacity:0.6; }
+#touch-controls.opacity-30 .joystick, #touch-controls.opacity-30 .touch-btn { opacity:0.3; }
+#touch-controls.hidden-controls { display:none !important; }
+
+#touch-controls .joystick, #touch-controls .touch-btn { transition: opacity .15s ease; }
+#touch-controls { opacity: 0.96; }
