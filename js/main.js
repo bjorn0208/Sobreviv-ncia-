@@ -1372,6 +1372,14 @@ class Game {
     this.zombies = [];
     this.npcs = [];
     this.spawnInitialEntities();
+    this.streetLightPool = [];
+    for (let i = 0; i < 6; i++) {
+      const pl = new THREE.PointLight(0xffd38a, 0, 18, 2);
+      pl.position.set(0, -100, 0);
+      this.scene.add(pl);
+      this.streetLightPool.push(pl);
+    }
+    this._streetLightTick = 0;
 
     window.addEventListener('resize', () => this.onResize());
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
@@ -1747,6 +1755,33 @@ class Game {
     this.flashlight.intensity = nightFactor > 0.45 ? lerp(0, 55, (nightFactor - 0.45) / 0.55) : 0;
     this.playerGlow.position.set(ppos.x, 2.6, ppos.z);
     this.playerGlow.intensity = nightFactor > 0.4 ? 0.8 * nightFactor : 0.05;
+
+    // Dynamic street pole lights (nearest pool)
+    if (this.streetLightPool) {
+      if (!this._streetLightTick) this._streetLightTick = 0;
+      this._streetLightTick -= dt;
+      if (this._streetLightTick <= 0) {
+        this._streetLightTick = 1.0;
+        const poles = (this.world.streetLights || [])
+          .map(sl => ({ sl, d: (sl.x-ppos.x)**2 + (sl.z-ppos.z)**2 }))
+          .sort((a,b)=>a.d-b.d)
+          .slice(0, this.streetLightPool.length);
+        for (let i=0;i<this.streetLightPool.length;i++) {
+          const pl = this.streetLightPool[i];
+          const p = poles[i];
+          if (p && nightFactor > 0.35) {
+            pl.position.set(p.sl.x, 4.2, p.sl.z);
+            pl.intensity = 2.2 * nightFactor;
+            pl.distance = 18;
+          } else {
+            pl.intensity = 0;
+            pl.position.set(0, -100, 0);
+          }
+        }
+      } else if (nightFactor <= 0.35) {
+        for (const pl of this.streetLightPool) pl.intensity = 0;
+      }
+    }
 
     const nightGlow = daylight < 0.35;
     if (!this._windowTick) this._windowTick = 0;
