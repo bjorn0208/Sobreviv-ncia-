@@ -1988,18 +1988,9 @@ class Game {
     this.moon.intensity = lerp(0.55, 0.0, daylight);
     this.nightAmbient.intensity = lerp(0.35, 0.0, daylight);
 
-    // Flashlight follows movement direction
+    // Flashlight follows player vision/look direction
     const ppos = this.player.vehicle ? this.player.vehicle.pos : this.player.pos;
-    let fx = Math.sin(this.player.dir), fz = Math.cos(this.player.dir);
-    let mx = 0, mz = 0;
-    if (this.input.down('KeyW')) mz -= 1;
-    if (this.input.down('KeyS')) mz += 1;
-    if (this.input.down('KeyA')) mx -= 1;
-    if (this.input.down('KeyD')) mx += 1;
-    if (Math.abs(this.input.touch.moveX) > 0.01 || Math.abs(this.input.touch.moveZ) > 0.01) { mx += this.input.touch.moveX; mz += this.input.touch.moveZ; }
-    const ml = Math.hypot(mx, mz);
-    if (ml > 0.1) { fx = mx / ml; fz = mz / ml; this._walkDir = {x:fx,z:fz}; }
-    else if (this._walkDir) { fx = this._walkDir.x; fz = this._walkDir.z; }
+    const fx = Math.sin(this.player.dir), fz = Math.cos(this.player.dir);
     this.flashlight.position.set(ppos.x, 3.2, ppos.z);
     this.flashlight.target.position.set(ppos.x + fx * 8, 0.5, ppos.z + fz * 8);
     this.flashlight.target.updateMatrixWorld();
