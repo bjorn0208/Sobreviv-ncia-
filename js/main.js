@@ -701,10 +701,89 @@ class World {
     body.castShadow = true;
     body.receiveShadow = true;
     group.add(body);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.8, 2.0), new THREE.MeshStandardMaterial({ color: 0x1e2630, roughness: 0.25, metalness: 0.3 }));
+    const cabinMat = new THREE.MeshStandardMaterial({ color: 0x1e2630, roughness: 0.25, metalness: 0.3, side: THREE.DoubleSide, transparent: true, opacity: 1 });
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.8, 2.0), cabinMat);
     cabin.position.set(0, 1.35, -0.2);
     cabin.castShadow = true;
     group.add(cabin);
+
+    // Cockpit interior (visible in first-person vehicle view)
+    const cockpit = new THREE.Group();
+    cockpit.visible = false;
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8, metalness: 0.2 });
+    const dashMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.7, metalness: 0.15 });
+    // Dashboard
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.45, 0.5), dashMat);
+    dash.position.set(0, 1.05, 0.75);
+    cockpit.add(dash);
+    // Dashboard top
+    const dashTop = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.6), darkMat);
+    dashTop.position.set(0, 1.3, 0.7);
+    cockpit.add(dashTop);
+    // Instrument cluster
+    const cluster = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.25, 0.05), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.5 }));
+    cluster.position.set(-0.2, 1.12, 1.01);
+    cockpit.add(cluster);
+    // Gauges
+    const gaugeMat = new THREE.MeshStandardMaterial({ color: 0x33ff88, emissive: 0x115533, emissiveIntensity: 0.8 });
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Mesh(new THREE.CircleGeometry(0.07, 16), gaugeMat.clone());
+      g.position.set(-0.38 + i * 0.18, 1.12, 1.04);
+      cockpit.add(g);
+    }
+    // Center screen
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.02), new THREE.MeshStandardMaterial({ color: 0x1a3a4a, emissive: 0x0a2030, emissiveIntensity: 0.6 }));
+    screen.position.set(0.25, 1.14, 1.02);
+    cockpit.add(screen);
+    // Steering column
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8), darkMat);
+    col.position.set(-0.35, 1.0, 0.55);
+    col.rotation.x = -0.5;
+    cockpit.add(col);
+    // Steering wheel
+    const wheelRing = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.025, 12, 24), new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.6, metalness: 0.2 }));
+    wheelRing.position.set(-0.35, 1.22, 0.72);
+    wheelRing.rotation.x = -0.5;
+    cockpit.add(wheelRing);
+    const wheelSpoke1 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 0.02), darkMat);
+    wheelSpoke1.position.set(-0.35, 1.22, 0.72);
+    wheelSpoke1.rotation.x = -0.5;
+    cockpit.add(wheelSpoke1);
+    const wheelSpoke2 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.18, 0.02), darkMat);
+    wheelSpoke2.position.set(-0.35, 1.15, 0.75);
+    wheelSpoke2.rotation.x = -0.5;
+    cockpit.add(wheelSpoke2);
+    // Windshield frame hint
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 });
+    const frameTop = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 0.05), frameMat);
+    frameTop.position.set(0, 1.72, 0.95);
+    cockpit.add(frameTop);
+    const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.05), frameMat);
+    frameL.position.set(-0.83, 1.5, 0.95);
+    cockpit.add(frameL);
+    const frameR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.05), frameMat);
+    frameR.position.set(0.83, 1.5, 0.95);
+    cockpit.add(frameR);
+    // Gauge needles
+    const needleMat = new THREE.MeshStandardMaterial({ color: 0xff4444, emissive: 0x331111, emissiveIntensity: 0.5 });
+    for (let i = 0; i < 3; i++) {
+      const needle = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.06, 0.01), needleMat);
+      needle.position.set(-0.38 + i * 0.18, 1.14, 1.045);
+      needle.rotation.z = -0.5 + i * 0.4;
+      cockpit.add(needle);
+    }
+    // Wheel center cap
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.02, 12), darkMat);
+    cap.position.set(-0.35, 1.22, 0.73);
+    cap.rotation.x = Math.PI/2 - 0.5;
+    cockpit.add(cap);
+    // Dashboard vents
+    for (let i = 0; i < 4; i++) {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.015, 0.02), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+      vent.position.set(-0.45 + i * 0.3, 1.28, 0.98);
+      cockpit.add(vent);
+    }
+    group.add(cockpit);
     const wheelMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 1 });
     for (const [wx, wz] of [[-1.15, 1.45], [1.15, 1.45], [-1.15, -1.45], [1.15, -1.45]]) {
       const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.34, 12), wheelMat);
@@ -727,6 +806,8 @@ class World {
       pos: new THREE.Vector3(x, 0, z),
       rot,
       group,
+      cockpit,
+      cabinMat,
       speed: 0,
       maxSpeed: type === 'truck' ? 11 : type === 'suv' ? 13 : 12,
       radius: 2.8,
@@ -2067,7 +2148,57 @@ class Game {
   updateCamera(dt) {
     const target = this.player.vehicle ? this.player.vehicle.pos : this.player.pos;
     const yaw = this.player.dir;
+
+    // Vehicle cockpit view
+    if (this.player.vehicle) {
+      const v = this.player.vehicle;
+      if (!this.camera.isPerspectiveCamera) {
+        this.camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 250);
+        this.onResize();
+        this._lookAt = null;
+      }
+      if (this._lastVehicle !== v) this._lookAt = null;
+      this._lastVehicle = v;
+      this.player.group.visible = false;
+      v.cockpit.visible = true;
+      if (v.cabinMat) v.cabinMat.opacity = 0.12;
+      // Driver seat camera
+      const ry = v.rot;
+      const localEye = new THREE.Vector3(-0.35, 1.45, 0.1);
+      const localLook = new THREE.Vector3(-0.35, 1.25, 3.5);
+      const cosR = Math.cos(ry), sinR = Math.sin(ry);
+      const eye = new THREE.Vector3(
+        v.pos.x + localEye.x * cosR + localEye.z * sinR,
+        localEye.y,
+        v.pos.z - localEye.x * sinR + localEye.z * cosR
+      );
+      const look = new THREE.Vector3(
+        v.pos.x + localLook.x * cosR + localLook.z * sinR,
+        localLook.y,
+        v.pos.z - localLook.x * sinR + localLook.z * cosR
+      );
+      this.camera.position.lerp(eye, 1 - Math.exp(-dt * 8));
+      if (!this._lookAt) this._lookAt = look.clone();
+      this._lookAt.lerp(look, 1 - Math.exp(-dt * 10));
+      this.camera.lookAt(this._lookAt);
+      return;
+    }
+
+    // Restore non-vehicle camera/cockpit state
+    if (this._lastVehicle) {
+      if (this._lastVehicle.cockpit) this._lastVehicle.cockpit.visible = false;
+      if (this._lastVehicle.cabinMat) this._lastVehicle.cabinMat.opacity = 1;
+      this._lastVehicle = null;
+      this._lookAt = null;
+    }
+    // hide all cockpits just in case
+    for (const vv of this.world.vehicles) { if (vv.cockpit) vv.cockpit.visible = false; if (vv.cabinMat) vv.cabinMat.opacity = 1; }
+
     if (this.cameraMode === 'fp') {
+      if (!this.camera.isPerspectiveCamera) {
+        this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 250);
+        this.onResize();
+      }
       this.player.group.visible = false;
       const eye = target.clone().add(new THREE.Vector3(0, 1.7, 0));
       const dir = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
@@ -2078,6 +2209,11 @@ class Game {
       this._lookAt.lerp(look, 1 - Math.exp(-dt * 12));
       this.camera.lookAt(this._lookAt);
       return;
+    }
+
+    if (this.camera.isPerspectiveCamera) {
+      this.camera = this.createCamera();
+      this.onResize();
     }
     this.player.group.visible = !this.player.vehicle;
     // 3rd-person/isometric camera that orbits with player direction (Free Fire style)
@@ -2248,7 +2384,7 @@ class Game {
     try {
       const raw = localStorage.getItem(CONFIG.saveKey); if (!raw) return false;
       const d = JSON.parse(raw);
-      this.day = d.day || 1; this.timeOfDay = d.timeOfDay || 480; this.weather.type = d.weather || 'clear';
+      this.day = d.day || 1; this.timeOfDay = 8 * 60; this.weather.type = d.weather || 'clear';
       if (d.player) {
         const p = d.player;
         const lx = p.pos?.x ?? 5, lz = p.pos?.z ?? 5;
