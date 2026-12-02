@@ -52,6 +52,8 @@ const ITEM_DEFS = {
   shotgun:      { id:'shotgun', name:'Escopeta', type:'weapon', slot:'primary', weight:3.6, damage:85, range:10, cooldown:1.1, noise:42, ammoType:'shell', desc:'Devastadora de perto, muito barulhenta.' },
   ammoShell:    { id:'ammoShell', name:'Munição de escopeta', type:'ammo', ammoType:'shell', amount:6, weight:0.6, desc:'Cartuchos para escopeta.' },
   smg:          { id:'smg', name:'Metralhadora', type:'weapon', slot:'primary', weight:3.2, damage:24, range:20, cooldown:0.12, noise:30, ammoType:'9mm', desc:'Alta cadência de tiro, ideal para hordas.' },
+  ak47:         { id:'ak47', name:'AK-47', type:'weapon', slot:'primary', weight:4.3, damage:45, range:32, cooldown:0.11, noise:36, ammoType:'762', desc:'Rifle de assalto potente e confiável. Mata com um tiro.' },
+  ammo762:      { id:'ammo762', name:'Munição 7.62mm', type:'ammo', ammoType:'762', amount:30, weight:0.7, desc:'Munição para AK-47 e rifles de assalto.' },
 };
 
 function createItem(defId, overrides = {}) {
@@ -1065,9 +1067,9 @@ class Player {
       createItem('water'),
       createItem('radio'),
     ];
-    this.ammo = { '9mm': 120, rifle: 0, shell: 0 };
+    this.ammo = { '9mm': 120, rifle: 0, shell: 0, '762': 120 };
     this.equippedSecondary = createItem('knife');
-    this.equippedPrimary = createItem('smg');
+    this.equippedPrimary = createItem('ak47');
     this.equipped = this.equippedPrimary;
     this.attackCooldown = 0;
     this.noiseLevel = 0;
@@ -1292,6 +1294,7 @@ class Player {
     const w = this.equipped;
     if (!w || this.attackCooldown > 0) return;
 
+    let originB = null, dirB = null;
     if (w.ammoType) {
       if ((this.ammo[w.ammoType] || 0) <= 0) {
         this.game.ui.notify('Sem munição!', 'warn');
@@ -1300,8 +1303,17 @@ class Player {
       this.ammo[w.ammoType]--;
       this.muzzleTimer = 0.06;
       this.makeNoise(w.noise);
-      const originB = this.pos.clone().add(new THREE.Vector3(0, 1.3, 0));
-      const dirB = aimPoint ? new THREE.Vector3(aimPoint.x - originB.x, 0, aimPoint.z - originB.z).normalize() : new THREE.Vector3(Math.sin(this.dir), 0, Math.cos(this.dir));
+      if (this.game.cameraMode === 'fp' && !this.vehicle) {
+        const cam = this.game.camera;
+        const fwd = new THREE.Vector3(); cam.getWorldDirection(fwd);
+        const right = new THREE.Vector3().crossVectors(fwd, cam.up).normalize();
+        const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+        originB = cam.position.clone().add(fwd.clone().multiplyScalar(0.9)).add(right.clone().multiplyScalar(0.18)).add(up.clone().multiplyScalar(-0.12));
+        dirB = fwd.clone().normalize();
+      } else {
+        originB = this.pos.clone().add(new THREE.Vector3(0, 1.3, 0));
+        dirB = aimPoint ? new THREE.Vector3(aimPoint.x - originB.x, 0, aimPoint.z - originB.z).normalize() : new THREE.Vector3(Math.sin(this.dir), 0, Math.cos(this.dir));
+      }
       this.game.spawnBullet(originB, dirB, w.range);
     } else {
       this.makeNoise(w.noise || 2);
@@ -1311,8 +1323,8 @@ class Player {
     this.energy = Math.max(0, this.energy - (w.ammoType ? 0.5 : 2));
 
     // hit detection
-    const origin = this.pos.clone();
-    const dir = aimPoint ? new THREE.Vector3(aimPoint.x - origin.x, 0, aimPoint.z - origin.z).normalize() : new THREE.Vector3(Math.sin(this.dir), 0, Math.cos(this.dir));
+    const origin = originB ? originB.clone() : this.pos.clone();
+    const dir = (typeof dirB !== 'undefined' && dirB) ? dirB.clone().setY(0).normalize() : (aimPoint ? new THREE.Vector3(aimPoint.x - origin.x, 0, aimPoint.z - origin.z).normalize() : new THREE.Vector3(Math.sin(this.dir), 0, Math.cos(this.dir)));
     let best = null;
     let bestDist = w.range + 0.8;
     for (const z of this.game.zombies) {
@@ -1768,38 +1780,51 @@ class Game {
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xc89a7a, roughness: 0.85 });
     const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x3a4a3a, roughness: 0.9 });
 
-    // Gun body
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.55), gunMat);
-    body.position.set(0, -0.02, -0.35);
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x7a4e2a, roughness: 0.85, metalness: 0.05 });
+    // AK-47 body/receiver
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.13, 0.6), gunMat);
+    body.position.set(0, -0.01, -0.32);
     g.add(body);
     // Barrel
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.45, 8), gunMat);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.5, 8), gunMat);
     barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 0.02, -0.72);
+    barrel.position.set(0, 0.03, -0.78);
     g.add(barrel);
-    // Muzzle tip
-    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.025, 0.06, 8), darkMat);
-    muzzle.rotation.x = Math.PI / 2;
-    muzzle.position.set(0, 0.02, -0.95);
+    // Gas tube
+    const gas = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.32, 8), darkMat);
+    gas.rotation.x = Math.PI / 2;
+    gas.position.set(0, 0.055, -0.62);
+    g.add(gas);
+    // Muzzle tip/slant brake
+    const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.08), darkMat);
+    muzzle.position.set(0, 0.03, -1.03);
     g.add(muzzle);
-    // Magazine
-    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.12), darkMat);
-    mag.position.set(0, -0.16, -0.28);
-    mag.rotation.x = 0.15;
+    // Curved magazine (AK style)
+    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.28, 0.13), darkMat);
+    mag.position.set(0, -0.19, -0.33);
+    mag.rotation.x = 0.32;
     g.add(mag);
     // Grip
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.18, 0.1), new THREE.MeshStandardMaterial({ color: 0x3b2a1a, roughness: 0.95 }));
-    grip.position.set(0, -0.14, -0.12);
-    grip.rotation.x = 0.2;
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.16, 0.1), woodMat);
+    grip.position.set(0, -0.13, -0.12);
+    grip.rotation.x = 0.25;
     g.add(grip);
-    // Stock
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.25), darkMat);
-    stock.position.set(0, -0.02, 0.02);
+    // Stock (wood)
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.32), woodMat);
+    stock.position.set(0, -0.03, 0.08);
     g.add(stock);
-    // Sight
-    const sight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.02), darkMat);
-    sight.position.set(0, 0.08, -0.45);
+    // Handguard (wood)
+    const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 0.24), woodMat);
+    handguard.position.set(0, -0.01, -0.55);
+    g.add(handguard);
+    // Rear sight
+    const sight = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.02), darkMat);
+    sight.position.set(0, 0.075, -0.18);
     g.add(sight);
+    // Front sight post
+    const fsight = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.05, 0.015), darkMat);
+    fsight.position.set(0, 0.075, -0.9);
+    g.add(fsight);
 
     // Right arm/hand
     const rSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.32), sleeveMat);
@@ -2540,13 +2565,13 @@ class Game {
 
   spawnBullet(origin, dir, range=20) {
     const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.08, 0.6),
-      new THREE.MeshBasicMaterial({ color: 0xfff2a0 })
+      new THREE.BoxGeometry(0.06, 0.06, 1.4),
+      new THREE.MeshBasicMaterial({ color: 0xffe066 })
     );
     mesh.position.copy(origin);
     mesh.rotation.y = Math.atan2(dir.x, dir.z);
     this.scene.add(mesh);
-    this.bullets.push({ mesh, dir: dir.clone(), life: range / 60, speed: 60 });
+    this.bullets.push({ mesh, dir: dir.clone(), life: range / 70, speed: 70 });
   }
 
   updateBullets(dt) {
