@@ -19,7 +19,7 @@ html, body, #app { margin: 0; width: 100%; height: 100%; overflow: hidden; backg
 button { font: inherit; }
 canvas { display: block; }
 
-#game-canvas { width: 100%; height: 100%; cursor: crosshair; }
+#game-canvas { width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 
 .hidden { display: none !important; }
 

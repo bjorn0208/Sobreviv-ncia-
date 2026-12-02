@@ -134,32 +134,29 @@ class Input {
     bindJoy('joy-move', 'joy-move-knob', (x, y) => { this.touch.moveX = 0; this.touch.moveZ = y; }, () => { this.touch.moveX = 0; this.touch.moveZ = 0; });
     // Free Fire style look: drag on right side of screen
     this.touch.lookDeltaX = 0; this.touch.lookDeltaY = 0;
-    let lookId = null, lastX = 0, lastY = 0;
-    const isLookTouch = (t) => {
-      const el = document.elementFromPoint(t.clientX, t.clientY);
-      if (!el) return t.clientX > window.innerWidth * 0.45;
-      if (el.closest('#joy-move, .touch-actions, button, .hud-topbar, .inventory, .overlay, #shelter-panel')) return false;
-      return t.clientX > window.innerWidth * 0.45;
+    const lookState = { id: null, x: 0, y: 0 };
+    const startLook = (t) => { lookState.id = t.identifier; lookState.x = t.clientX; lookState.y = t.clientY; };
+    const moveLook = (t) => {
+      if (lookState.id !== t.identifier) return;
+      const dx = t.clientX - lookState.x;
+      const dy = t.clientY - lookState.y;
+      lookState.x = t.clientX; lookState.y = t.clientY;
+      this.touch.lookDeltaX += dx;
+      this.touch.lookDeltaY += dy;
     };
+    const endLook = (t) => { if (lookState.id === t.identifier) lookState.id = null; };
     window.addEventListener('touchstart', (e) => {
+      if (lookState.id !== null) return;
       for (const t of e.changedTouches) {
-        if (lookId !== null) continue;
-        if (isLookTouch(t)) { lookId = t.identifier; lastX = t.clientX; lastY = t.clientY; }
+        if (t.clientX < window.innerWidth * 0.45) continue;
+        const el = document.elementFromPoint(t.clientX, t.clientY);
+        if (el && el.closest('#joy-move,.touch-actions,button,.hud-topbar,.inventory,.overlay,#shelter-panel')) continue;
+        startLook(t); break;
       }
     }, { passive: true });
-    window.addEventListener('touchmove', (e) => {
-      for (const t of e.changedTouches) {
-        if (t.identifier !== lookId) continue;
-        const dx = t.clientX - lastX;
-        const dy = t.clientY - lastY;
-        lastX = t.clientX; lastY = t.clientY;
-        this.touch.lookDeltaX = (this.touch.lookDeltaX || 0) + dx;
-        this.touch.lookDeltaY = (this.touch.lookDeltaY || 0) + dy;
-      }
-    }, { passive: true });
-    const lookEnd = (e) => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; };
-    window.addEventListener('touchend', lookEnd, { passive: true });
-    window.addEventListener('touchcancel', lookEnd, { passive: true });
+    window.addEventListener('touchmove', (e) => { for (const t of e.changedTouches) moveLook(t); }, { passive: true });
+    window.addEventListener('touchend', (e) => { for (const t of e.changedTouches) endLook(t); }, { passive: true });
+    window.addEventListener('touchcancel', (e) => { for (const t of e.changedTouches) endLook(t); }, { passive: true });
 
     const bindBtn = (id, onDown, onUp) => {
       const el = document.getElementById(id);
@@ -2078,10 +2075,11 @@ class Game {
 
   updateCamera(dt) {
     const target = this.player.vehicle ? this.player.vehicle.pos : this.player.pos;
+    const yaw = this.player.dir;
     if (this.cameraMode === 'fp') {
       this.player.group.visible = false;
       const eye = target.clone().add(new THREE.Vector3(0, 1.7, 0));
-      const dir = new THREE.Vector3(Math.sin(this.player.dir), 0, Math.cos(this.player.dir));
+      const dir = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
       const look = eye.clone().add(dir.multiplyScalar(10));
       look.y = 1.5;
       this.camera.position.lerp(eye, 1 - Math.exp(-dt * 10));
@@ -2091,13 +2089,16 @@ class Game {
       return;
     }
     this.player.group.visible = !this.player.vehicle;
-    const desired = target.clone().add(CONFIG.cameraOffset);
-    this.camera.position.lerp(desired, 1 - Math.exp(-dt * 4));
-    const look = target.clone().add(CONFIG.cameraLookOffset);
-    const currentLook = new THREE.Vector3(0,0,0);
-    this.camera.getWorldDirection(currentLook);
+    // 3rd-person/isometric camera that orbits with player direction (Free Fire style)
+    const dist = 32;
+    const height = 28;
+    const ox = Math.sin(yaw) * dist;
+    const oz = Math.cos(yaw) * dist;
+    const desired = target.clone().add(new THREE.Vector3(ox, height, oz));
+    this.camera.position.lerp(desired, 1 - Math.exp(-dt * 5));
+    const look = target.clone().add(new THREE.Vector3(0, 0.8, 0));
     if (!this._lookAt) this._lookAt = look.clone();
-    this._lookAt.lerp(look, 1 - Math.exp(-dt * 5));
+    this._lookAt.lerp(look, 1 - Math.exp(-dt * 6));
     this.camera.lookAt(this._lookAt);
   }
 
@@ -2416,7 +2417,7 @@ class Game {
     this.updateAim();
     // Free Fire style: drag to look
     if (this.input.touch.lookDeltaX) {
-      this.player.dir += this.input.touch.lookDeltaX * 0.005;
+      this.player.dir += this.input.touch.lookDeltaX * 0.006;
       this.input.touch.lookDeltaX = 0;
     }
     this.player.update(dt, this.input, this.aimPoint);
