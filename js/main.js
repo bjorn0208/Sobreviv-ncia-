@@ -783,6 +783,29 @@ class World {
       vent.position.set(-0.45 + i * 0.3, 1.28, 0.98);
       cockpit.add(vent);
     }
+    // Hands on steering wheel
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xc89a7a, roughness: 0.85 });
+    const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x3a4a3a, roughness: 0.9 });
+    // Left arm
+    const lSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.35), sleeveMat);
+    lSleeve.position.set(-0.52, 1.08, 0.48);
+    lSleeve.rotation.x = -0.6;
+    cockpit.add(lSleeve);
+    const lHand = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.12), skinMat);
+    lHand.position.set(-0.50, 1.22, 0.68);
+    lHand.rotation.x = -0.5;
+    lHand.rotation.z = 0.2;
+    cockpit.add(lHand);
+    // Right arm
+    const rSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.35), sleeveMat);
+    rSleeve.position.set(-0.18, 1.08, 0.48);
+    rSleeve.rotation.x = -0.6;
+    cockpit.add(rSleeve);
+    const rHand = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.12), skinMat);
+    rHand.position.set(-0.20, 1.22, 0.68);
+    rHand.rotation.x = -0.5;
+    rHand.rotation.z = -0.2;
+    cockpit.add(rHand);
     group.add(cockpit);
     const wheelMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 1 });
     for (const [wx, wz] of [[-1.15, 1.45], [1.15, 1.45], [-1.15, -1.45], [1.15, -1.45]]) {
@@ -2164,8 +2187,8 @@ class Game {
       if (v.cabinMat) v.cabinMat.opacity = 0.12;
       // Driver seat camera
       const ry = v.rot;
-      const localEye = new THREE.Vector3(-0.35, 1.45, 0.1);
-      const localLook = new THREE.Vector3(-0.35, 1.25, 3.5);
+      const localEye = new THREE.Vector3(-0.35, 1.42, 0.15);
+      const localLook = new THREE.Vector3(-0.35, 1.18, 1.4);
       const cosR = Math.cos(ry), sinR = Math.sin(ry);
       const eye = new THREE.Vector3(
         v.pos.x + localEye.x * cosR + localEye.z * sinR,
