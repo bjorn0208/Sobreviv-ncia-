@@ -730,28 +730,28 @@ class World {
 
   addPropBox(x, z, w, h, d, color) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0.05 }));
-    m.position.set(x, h/2, z); m.rotation.y = rand(0, TAU); m.castShadow = true; m.receiveShadow = true; this.scene.add(m);
+    m.position.set(x, h/2, z); m.rotation.y = rand(0, TAU); m.castShadow = false; m.receiveShadow = true; this.scene.add(m);
   }
   addLightPole(x, z) {
     const g = new THREE.Group(); g.position.set(x,0,z);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,4.2,6), new THREE.MeshStandardMaterial({color:0x4a4a4a, roughness:0.7, metalness:0.6}));
-    pole.position.y=2.1; pole.castShadow=true; g.add(pole);
+    pole.position.y=2.1; pole.castShadow=false; g.add(pole);
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.12,0.25), new THREE.MeshStandardMaterial({color:0x888888, emissive:0x332200, emissiveIntensity:0.2}));
     lamp.position.set(0.18,4.15,0); g.add(lamp);
     this.scene.add(g); this.colliders.push({x,z,w:0.3,d:0.3});
   }
   addBarricade(x, z) {
     const g = new THREE.Group(); g.position.set(x,0,z); g.rotation.y = rand(0,TAU);
-    for (let i=0;i<3;i++){ const plank=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.15,0.12), new THREE.MeshStandardMaterial({color:pick([0x6a5138,0x5b4632,0x735a40]), roughness:1})); plank.position.set(0,0.5+i*0.45,0); plank.rotation.z=rand(-0.2,0.2); plank.castShadow=true; g.add(plank); }
+    for (let i=0;i<3;i++){ const plank=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.15,0.12), new THREE.MeshStandardMaterial({color:pick([0x6a5138,0x5b4632,0x735a40]), roughness:1})); plank.position.set(0,0.5+i*0.45,0); plank.rotation.z=rand(-0.2,0.2); plank.castShadow=false; g.add(plank); }
     this.scene.add(g); this.colliders.push({x,z,w:1.6,d:0.8});
   }
   addDumpster(x, z) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(1.6,1.1,1.0), new THREE.MeshStandardMaterial({color:0x445a46, roughness:0.9, metalness:0.2}));
-    m.position.set(x,0.55,z); m.rotation.y=rand(0,TAU); m.castShadow=true; m.receiveShadow=true; this.scene.add(m); this.colliders.push({x,z,w:1.7,d:1.1});
+    m.position.set(x,0.55,z); m.rotation.y=rand(0,TAU); m.castShadow=false; m.receiveShadow=true; this.scene.add(m); this.colliders.push({x,z,w:1.7,d:1.1});
   }
   addBench(x, z) {
     const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rand(0,TAU);
-    const seat=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.12,0.5), new THREE.MeshStandardMaterial({color:0x5a4632, roughness:1})); seat.position.y=0.5; seat.castShadow=true; g.add(seat);
+    const seat=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.12,0.5), new THREE.MeshStandardMaterial({color:0x5a4632, roughness:1})); seat.position.y=0.5; seat.castShadow=false; g.add(seat);
     const back=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.6,0.1), new THREE.MeshStandardMaterial({color:0x5a4632, roughness:1})); back.position.set(0,0.85,-0.2); g.add(back);
     this.scene.add(g);
   }
@@ -1310,9 +1310,10 @@ class Game {
     this.scene.fog = new THREE.FogExp2(0x7b8790, 0.012);
 
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, (navigator.maxTouchPoints>0?1.25:1.8)));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.shadowMap.enabled = true;
+    const isTouchDevice = navigator.maxTouchPoints > 0;
+    this.renderer.shadowMap.enabled = !isTouchDevice;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1337,6 +1338,7 @@ class Game {
     this.mission = { id: 'explore', text: 'Explore uma construção e colete suprimentos', target: 1, progress: 0, done: false };
     this.fogMap = new Set();
     this.saveTimer = 30;
+    this.minimapTimer = 0;
     this.audio = { ctx: null, master: null, wind: null, windGain: null };
 
     this.raycaster = new THREE.Raycaster();
@@ -1388,7 +1390,7 @@ class Game {
     this.sun = new THREE.DirectionalLight(0xfff1d6, 1.2);
     this.sun.position.set(30, 50, 20);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(1024, 1024);
     this.sun.shadow.camera.left = -60;
     this.sun.shadow.camera.right = 60;
     this.sun.shadow.camera.top = 60;
@@ -1830,6 +1832,14 @@ class Game {
     const px = Math.floor(this.player.pos.x / 10);
     const pz = Math.floor(this.player.pos.z / 10);
     for (let dx=-2; dx<=2; dx++) for (let dz=-2; dz<=2; dz++) this.fogMap.add(`${px+dx},${pz+dz}`);
+    if (this.fogMap.size > 2500) {
+      const keep = new Set();
+      for (const key of this.fogMap) {
+        const comma = key.indexOf(','); const gx=+key.slice(0,comma), gz=+key.slice(comma+1);
+        if (Math.abs(gx-px) <= 12 && Math.abs(gz-pz) <= 12) keep.add(key);
+      }
+      this.fogMap = keep;
+    }
   }
 
   initAudio() {
@@ -1961,12 +1971,14 @@ class Game {
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
     ctx.fillRect(0,0,w,h);
     ctx.globalCompositeOperation = 'destination-out';
+    const pgx = Math.floor(px/10), pgz = Math.floor(pz/10);
     for (const key of this.fogMap) {
-      const [gx,gz] = key.split(',').map(Number);
+      const comma = key.indexOf(',');
+      const gx = +key.slice(0,comma), gz = +key.slice(comma+1);
+      if (Math.abs(gx-pgx) > 8 || Math.abs(gz-pgz) > 8) continue;
       const [mx,my] = toMap(gx*10+5, gz*10+5);
       ctx.beginPath(); ctx.arc(mx,my, 18, 0, TAU); ctx.fill();
     }
-    // always reveal around player
     ctx.beginPath(); ctx.arc(cx,cy, 28, 0, TAU); ctx.fill();
     ctx.restore();
     // loot
@@ -2039,7 +2051,8 @@ class Game {
     this.ui.updateStats(this.player);
     this.ui.updateTop(this);
     this.ui.updateStatus(this.player, this);
-    this.updateMinimap();
+    this.minimapTimer -= dt;
+    if (this.minimapTimer <= 0) { this.minimapTimer = 0.1; this.updateMinimap(); }
     this.updateCamera(dt);
   }
 

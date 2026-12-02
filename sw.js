@@ -1,4 +1,4 @@
-const CACHE = 'dead-zone-v7';
+const CACHE = 'dead-zone-v8';
 const ASSETS = ['./', './index.html', './game.html', './css/style.css', './js/main.js', './manifest.webmanifest', './assets/icon.svg'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).catch(() => {}));
