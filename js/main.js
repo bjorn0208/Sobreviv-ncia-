@@ -149,6 +149,8 @@ class Input {
     bindBtn('btn-inventory', () => { this.touch.inventory = true; tapKey('KeyI'); }, () => { this.touch.inventory = false; });
     const runBtn = document.getElementById('btn-run');
     if (runBtn) runBtn.addEventListener('touchstart', (e) => { e.preventDefault(); this.touch.run = !this.touch.run; runBtn.classList.toggle('active', this.touch.run); }, { passive: false });
+    const camBtn = document.getElementById('btn-cam');
+    if (camBtn) camBtn.addEventListener('touchstart', (e) => { e.preventDefault(); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' })); }, { passive: false });
   }
 
   down(code) { return this.keys.has(code); }
@@ -1487,6 +1489,7 @@ class Game {
     this.minimapTimer = 0;
     this.shelter = null; // { building, locked, hasBed }
     this.bullets = [];
+    this.cameraMode = 'iso'; // iso | fp
     this.audio = { ctx: null, master: null, wind: null, windGain: null };
 
     this.raycaster = new THREE.Raycaster();
@@ -1638,16 +1641,34 @@ class Game {
 
   onResize() {
     const aspect = window.innerWidth / window.innerHeight;
-    const h = this.camZoom || 28;
-    const w = h * aspect;
-    this.camera.left = -w/2; this.camera.right = w/2; this.camera.top = h/2; this.camera.bottom = -h/2;
-    this.camera.updateProjectionMatrix();
+    if (this.camera.isPerspectiveCamera) {
+      this.camera.aspect = aspect;
+      this.camera.updateProjectionMatrix();
+    } else {
+      const h = this.camZoom || 28;
+      const w = h * aspect;
+      this.camera.left = -w/2; this.camera.right = w/2; this.camera.top = h/2; this.camera.bottom = -h/2;
+      this.camera.updateProjectionMatrix();
+    }
     this.renderer.setSize(window.innerWidth, window.innerHeight);
   }
 
   onKeyDown(e) {
     if (e.code === 'KeyE') this.tryInteract();
     if (e.code === 'KeyF') this.toggleVehicle();
+    if (e.code === 'KeyV') this.toggleCameraMode();
+  }
+
+  toggleCameraMode() {
+    this.cameraMode = this.cameraMode === 'iso' ? 'fp' : 'iso';
+    if (this.cameraMode === 'fp') {
+      this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 250);
+    } else {
+      this.camera = this.createCamera();
+    }
+    this._lookAt = null;
+    this.onResize();
+    this.ui.notify(this.cameraMode === 'fp' ? 'Câmera: 1ª pessoa' : 'Câmera: isométrica');
   }
 
   toggleInventory(force) {
@@ -2034,12 +2055,24 @@ class Game {
 
   updateCamera(dt) {
     const target = this.player.vehicle ? this.player.vehicle.pos : this.player.pos;
+    if (this.cameraMode === 'fp') {
+      this.player.group.visible = false;
+      const eye = target.clone().add(new THREE.Vector3(0, 1.7, 0));
+      const dir = new THREE.Vector3(Math.sin(this.player.dir), 0, Math.cos(this.player.dir));
+      const look = eye.clone().add(dir.multiplyScalar(10));
+      look.y = 1.5;
+      this.camera.position.lerp(eye, 1 - Math.exp(-dt * 10));
+      if (!this._lookAt) this._lookAt = look.clone();
+      this._lookAt.lerp(look, 1 - Math.exp(-dt * 12));
+      this.camera.lookAt(this._lookAt);
+      return;
+    }
+    this.player.group.visible = !this.player.vehicle;
     const desired = target.clone().add(CONFIG.cameraOffset);
     this.camera.position.lerp(desired, 1 - Math.exp(-dt * 4));
     const look = target.clone().add(CONFIG.cameraLookOffset);
     const currentLook = new THREE.Vector3(0,0,0);
     this.camera.getWorldDirection(currentLook);
-    // smooth lookAt by moving a target
     if (!this._lookAt) this._lookAt = look.clone();
     this._lookAt.lerp(look, 1 - Math.exp(-dt * 5));
     this.camera.lookAt(this._lookAt);
