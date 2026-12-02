@@ -1457,6 +1457,9 @@ class Game {
   resume() {
     if (this.state !== 'paused' && this.state !== 'menu') return;
     if (this.player.dead) return;
+    this.ensureSafeSpawn();
+    this.syncWeatherVisuals();
+    this.initAudio();
     this.state = 'playing';
     this.ui.showOverlay(false);
     this.ui.showHUD(true);
