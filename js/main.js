@@ -1326,8 +1326,8 @@ class Player {
       if (!best || d < bestDist) { best = z; bestDist = d; }
     }
     if (best) {
-      best.takeDamage(w.damage, origin);
-      this.game.ui.notify(`${w.name} acertou ${best.name} (-${w.damage})`, 'good');
+      best.takeDamage(9999, origin);
+      this.game.ui.notify(`${w.name} abateu ${best.name}!`, 'good');
     } else if (w.ammoType) {
       this.game.ui.notify('Disparo perdido. O som pode atrair zumbis.', 'warn');
     }
@@ -1598,9 +1598,10 @@ class Game {
     this.renderer.toneMappingExposure = 1.05;
 
     this.camZoom = 28; // world units visible vertically
-    this.camera = this.createCamera();
-    this.camera.position.set(0, 30, 30);
-    this.camera.lookAt(0, 0, 0);
+    this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 250);
+    this.camera.position.set(0, 1.7, 5);
+    this.fpWeapon = this.createFPWeapon();
+    this.scene.add(this.fpWeapon);
 
     this.clock = new THREE.Clock();
     this.input = new Input(this.canvas);
@@ -1619,7 +1620,7 @@ class Game {
     this.minimapTimer = 0;
     this.shelter = null; // { building, locked, hasBed }
     this.bullets = [];
-    this.cameraMode = 'iso'; // iso | fp
+    this.cameraMode = 'fp'; // iso | fp
     this.audio = { ctx: null, master: null, wind: null, windGain: null };
 
     this.raycaster = new THREE.Raycaster();
@@ -1757,6 +1758,102 @@ class Game {
     this.state = 'dead';
     this.ui.showHUD(false);
     this.ui.showDeath(true, reason);
+  }
+
+  createFPWeapon() {
+    const g = new THREE.Group();
+    g.visible = false;
+    const gunMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.45, metalness: 0.7 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.7, metalness: 0.3 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xc89a7a, roughness: 0.85 });
+    const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x3a4a3a, roughness: 0.9 });
+
+    // Gun body
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.55), gunMat);
+    body.position.set(0, -0.02, -0.35);
+    g.add(body);
+    // Barrel
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.45, 8), gunMat);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.02, -0.72);
+    g.add(barrel);
+    // Muzzle tip
+    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.025, 0.06, 8), darkMat);
+    muzzle.rotation.x = Math.PI / 2;
+    muzzle.position.set(0, 0.02, -0.95);
+    g.add(muzzle);
+    // Magazine
+    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.12), darkMat);
+    mag.position.set(0, -0.16, -0.28);
+    mag.rotation.x = 0.15;
+    g.add(mag);
+    // Grip
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.18, 0.1), new THREE.MeshStandardMaterial({ color: 0x3b2a1a, roughness: 0.95 }));
+    grip.position.set(0, -0.14, -0.12);
+    grip.rotation.x = 0.2;
+    g.add(grip);
+    // Stock
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.25), darkMat);
+    stock.position.set(0, -0.02, 0.02);
+    g.add(stock);
+    // Sight
+    const sight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.02), darkMat);
+    sight.position.set(0, 0.08, -0.45);
+    g.add(sight);
+
+    // Right arm/hand
+    const rSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.32), sleeveMat);
+    rSleeve.position.set(0.08, -0.12, 0.02);
+    rSleeve.rotation.x = 0.2;
+    rSleeve.rotation.y = -0.15;
+    g.add(rSleeve);
+    const rHand = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.1), skinMat);
+    rHand.position.set(0.03, -0.1, -0.12);
+    g.add(rHand);
+    // Left arm/hand (supporting barrel)
+    const lSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.3), sleeveMat);
+    lSleeve.position.set(-0.1, -0.12, -0.35);
+    lSleeve.rotation.x = 0.1;
+    lSleeve.rotation.y = 0.3;
+    g.add(lSleeve);
+    const lHand = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.1), skinMat);
+    lHand.position.set(-0.04, -0.06, -0.45);
+    g.add(lHand);
+
+    // Muzzle flash (hidden by default)
+    const flash = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: 0.9 }));
+    flash.position.set(0, 0.02, -1.0);
+    flash.visible = false;
+    g.add(flash);
+    g.userData.flash = flash;
+
+    return g;
+  }
+
+  updateFPWeapon(dt) {
+    const show = this.cameraMode === 'fp' && !this.player.vehicle && !this.player.dead;
+    this.fpWeapon.visible = show;
+    if (!show) return;
+    // Position weapon relative to camera
+    const cam = this.camera;
+    const forward = new THREE.Vector3();
+    cam.getWorldDirection(forward);
+    const right = new THREE.Vector3().crossVectors(forward, cam.up).normalize();
+    const up = new THREE.Vector3().crossVectors(right, forward).normalize();
+    const base = cam.position.clone()
+      .add(forward.clone().multiplyScalar(0.55))
+      .add(right.clone().multiplyScalar(0.22))
+      .add(up.clone().multiplyScalar(-0.18));
+    // recoil/sway
+    const recoil = this.player.muzzleTimer > 0 ? 0.04 : 0;
+    base.add(forward.clone().multiplyScalar(-recoil));
+    this.fpWeapon.position.copy(base);
+    // orient to camera
+    const lookTarget = cam.position.clone().add(forward.clone().multiplyScalar(10));
+    this.fpWeapon.lookAt(lookTarget);
+    // Muzzle flash
+    const flash = this.fpWeapon.userData.flash;
+    if (flash) flash.visible = this.player.muzzleTimer > 0;
   }
 
   createCamera() {
@@ -2607,13 +2704,14 @@ class Game {
     this.minimapTimer -= dt;
     if (this.minimapTimer <= 0) { this.minimapTimer = 0.1; this.updateMinimap(); }
     this.updateCamera(dt);
+    this.updateFPWeapon(dt);
   }
 
   animate() {
     requestAnimationFrame(this.animate);
     const dt = Math.min(this.clock.getDelta(), 0.05);
     if (this.state === 'playing') this.update(dt);
-    else if (this.state === 'paused' || this.state === 'shelter') { this.updateCamera(dt); this.updateBuildingVisibility(); }
+    else if (this.state === 'paused' || this.state === 'shelter') { this.updateCamera(dt); this.updateFPWeapon(dt); this.updateBuildingVisibility(); }
     this.renderer.render(this.scene, this.camera);
   }
 }
