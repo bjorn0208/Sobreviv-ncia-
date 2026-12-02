@@ -236,12 +236,8 @@ class UI {
   }
 
   notify(msg, type = '') {
-    const div = document.createElement('div');
-    div.className = `notice ${type}`.trim();
-    div.textContent = msg;
-    this.el.notifications.appendChild(div);
-    setTimeout(() => { div.style.opacity = '0'; div.style.transition = 'opacity .3s'; }, 2700);
-    setTimeout(() => div.remove(), 3000);
+    // notificações desativadas para manter a tela limpa
+    return;
   }
 
   setPrompt(text) {
