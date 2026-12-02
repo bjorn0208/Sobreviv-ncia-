@@ -2051,6 +2051,12 @@ class Game {
     this.ui.updateStats(this.player);
     this.ui.updateTop(this);
     this.ui.updateStatus(this.player, this);
+    const dbg = document.getElementById('debug-panel');
+    if (dbg) {
+      const p = this.player.pos; const fps = (1/Math.max(dt,0.001)).toFixed(0);
+      const mv = (this.input.down('KeyW')||this.input.down('KeyA')||this.input.down('KeyS')||this.input.down('KeyD')||Math.abs(this.input.touch.moveX)>0.01||Math.abs(this.input.touch.moveZ)>0.01) ? 'MOV' : 'PARADO';
+      dbg.textContent = `DBG: ${this.state} | FPS ${fps} | x:${p.x.toFixed(1)} z:${p.z.toFixed(1)} | ${mv}`;
+    }
     this.minimapTimer -= dt;
     if (this.minimapTimer <= 0) { this.minimapTimer = 0.1; this.updateMinimap(); }
     this.updateCamera(dt);
@@ -2067,6 +2073,14 @@ class Game {
 
 // Boot
 window.addEventListener('DOMContentLoaded', () => {
+  window.addEventListener('error', (e) => {
+    const n = document.getElementById('notifications');
+    if (n) { const d=document.createElement('div'); d.className='notice warn'; d.textContent='Erro: '+(e.message||'desconhecido'); n.appendChild(d); }
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const n = document.getElementById('notifications');
+    if (n) { const d=document.createElement('div'); d.className='notice warn'; d.textContent='Erro: '+(e.reason?.message||e.reason||'promise'); n.appendChild(d); }
+  });
   try {
     window.game = new Game();
   } catch (err) {
