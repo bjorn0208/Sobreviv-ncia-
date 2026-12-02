@@ -188,6 +188,9 @@ class UI {
     document.getElementById('resume-game').onclick = () => game.resume();
     document.getElementById('restart-game').onclick = () => game.restart();
     document.getElementById('close-inventory').onclick = () => game.toggleInventory(false);
+    document.getElementById('close-shelter').onclick = () => game.exitShelter();
+    document.getElementById('btn-lock-door').onclick = () => game.toggleDoorLock();
+    document.getElementById('btn-sleep').onclick = () => game.sleepUntilMorning();
     const hudToggle = document.getElementById('toggle-hud');
     if (hudToggle) hudToggle.onclick = () => document.getElementById('hud-topbar')?.classList.toggle('collapsed');
     const controlsToggle = document.getElementById('toggle-controls');
@@ -210,6 +213,7 @@ class UI {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape') {
         if (!this.el.inventory.classList.contains('hidden')) game.toggleInventory(false);
+        else if (game.state === 'shelter') game.exitShelter();
         else if (game.state === 'playing') game.pause();
         else if (game.state === 'paused') game.resume();
       }
@@ -1123,7 +1127,7 @@ class Player {
   }
 
   takeDamage(amount, reason) {
-    if (this.dead) return;
+    if (this.dead || this.game.shelter) return;
     this.health -= amount;
     this.game.ui.notify(`-${Math.round(amount)} vida${reason ? ': ' + reason : ''}`, 'warn');
     if (this.health <= 0) {
@@ -1214,7 +1218,29 @@ class Zombie {
     const player = this.game.player;
     const pPos = player.vehicle ? player.vehicle.pos : player.pos;
     const d = this.pos.distanceTo(pPos);
+    const isNight = this.game.getTimeInfo().isNight;
 
+    if (!isNight) {
+      // Durante o dia, zumbis ficam inativos/escondidos
+      this.state = 'wander';
+      this.alertTimer = 0;
+      this.group.visible = d < 22; // menos visíveis de longe
+      if (this.pos.distanceTo(this.targetPos) < 1.2 || chance(0.01)) this.targetPos = this.pickWanderTarget();
+      const dir = this.targetPos.clone().sub(this.pos); dir.y = 0;
+      const len = dir.length();
+      if (len > 0.3) {
+        const speed = this.speed * 0.25;
+        const nx = this.pos.x + dir.x / len * speed * dt;
+        const nz = this.pos.z + dir.z / len * speed * dt;
+        if (!this.game.world.collides(nx, this.pos.z, this.radius)) this.pos.x = nx;
+        if (!this.game.world.collides(this.pos.x, nz, this.radius)) this.pos.z = nz;
+        this.group.rotation.y = Math.atan2(dir.x, dir.z);
+      }
+      this.group.position.copy(this.pos);
+      return;
+    }
+
+    this.group.visible = true;
     if (d < 14) { this.state = 'chase'; this.alertTimer = 5; }
     if (this.alertTimer > 0) this.alertTimer -= dt;
     else if (d > 18) this.state = 'wander';
@@ -1379,6 +1405,7 @@ class Game {
     this.fogMap = new Set();
     this.saveTimer = 30;
     this.minimapTimer = 0;
+    this.shelter = null; // { building, locked, hasBed }
     this.audio = { ctx: null, master: null, wind: null, windGain: null };
 
     this.raycaster = new THREE.Raycaster();
@@ -1633,6 +1660,14 @@ class Game {
       const d = p.distanceTo(npc.pos);
       if (d < 2.2 && d < bestD) { best = { kind: 'npc', ref: npc, pos: npc.pos, radius: 2.2, label: () => `[E] Falar com ${npc.name}` }; bestD = d; }
     }
+    // Buildings (shelter)
+    if (!this.player.vehicle && !this.shelter) {
+      for (const b of this.world.buildings) {
+        const doorX = b.x, doorZ = b.z + b.d/2 + 1.2;
+        const d = Math.hypot(p.x - doorX, p.z - doorZ);
+        if (d < 2.5 && d < bestD) { best = { kind: 'shelter', ref: b, pos: new THREE.Vector3(doorX,0,doorZ), radius: 2.5, label: () => `[E] Entrar: ${b.name}` }; bestD = d; }
+      }
+    }
     return best;
   }
 
@@ -1663,7 +1698,65 @@ class Game {
       it.ref.interact();
     } else if (it.kind === 'vehicle') {
       this.ui.notify('Use [F] para entrar ou gerenciar o veículo.');
+    } else if (it.kind === 'shelter') {
+      this.enterShelter(it.ref);
     }
+  }
+
+  enterShelter(building) {
+    this.shelter = { building, locked: false, hasBed: true };
+    this.state = 'shelter';
+    this.ui.showHUD(false);
+    document.getElementById('shelter-panel').classList.remove('hidden');
+    document.getElementById('shelter-title').textContent = building.name;
+    this.updateShelterUI();
+    this.ui.notify(`Você entrou em ${building.name}.`, 'good');
+  }
+
+  exitShelter() {
+    if (!this.shelter) return;
+    const b = this.shelter.building;
+    this.shelter = null;
+    document.getElementById('shelter-panel').classList.add('hidden');
+    this.player.pos.set(b.x, 0, b.z + b.d/2 + 2.5);
+    this.player.group.position.copy(this.player.pos);
+    this.ensureSafeSpawn();
+    this.state = 'playing';
+    this.ui.showHUD(true);
+    this.ui.notify('Você saiu do abrigo.');
+  }
+
+  toggleDoorLock() {
+    if (!this.shelter) return;
+    this.shelter.locked = !this.shelter.locked;
+    this.updateShelterUI();
+    this.ui.notify(this.shelter.locked ? 'Porta trancada.' : 'Porta destrancada.', 'good');
+  }
+
+  sleepUntilMorning() {
+    if (!this.shelter) return;
+    if (!this.shelter.hasBed) { this.ui.notify('Não há cama aqui.', 'warn'); return; }
+    const info = this.getTimeInfo();
+    // advance to 07:00 next morning if night or late, else to next 07:00
+    let targetMinutes = 7 * 60;
+    if (this.timeOfDay >= targetMinutes) this.day += 1;
+    this.timeOfDay = targetMinutes;
+    this.player.sleep = 100;
+    this.player.energy = Math.min(100, this.player.energy + 35);
+    this.player.health = Math.min(100, this.player.health + 5);
+    this.weather.type = pick(['clear','clear','fog','rain']);
+    this.weather.timer = rand(120, 240);
+    this.syncWeatherVisuals();
+    this.updateDayNight(0);
+    this.updateShelterUI();
+    this.ui.notify('Você dormiu até a manhã.', 'good');
+  }
+
+  updateShelterUI() {
+    if (!this.shelter) return;
+    const locked = this.shelter.locked;
+    document.getElementById('shelter-status').textContent = locked ? 'Porta trancada • Você está seguro' : 'Porta destrancada';
+    document.getElementById('btn-lock-door').textContent = locked ? 'Destrancar porta' : 'Trancar porta';
   }
 
   toggleVehicle() {
@@ -1747,7 +1840,7 @@ class Game {
   }
 
   updateDayNight(dt) {
-    this.timeOfDay += dt * 2; // 1 real sec = 2 game minutes
+    this.timeOfDay += dt * 12; // ciclo completo ~2 minutos reais
     if (this.timeOfDay >= 24 * 60) { this.timeOfDay -= 24 * 60; this.day++; this.ui.notify(`Dia ${this.day} começou.`, 'warn'); }
     const t = this.getTimeInfo();
     const h = t.h + (this.timeOfDay % 60) / 60;
@@ -2037,11 +2130,13 @@ class Game {
   }
 
   updateSpawns(dt) {
-    // keep zombie pressure up
+    // Zumbis aparecem principalmente à noite
+    const isNight = this.getTimeInfo().isNight;
+    if (!isNight) return;
     const alive = this.zombies.filter(z => !z.dead).length;
-    if (alive < CONFIG.maxZombies && chance(0.01)) {
+    if (alive < CONFIG.maxZombies && chance(0.02)) {
       const angle = rand(0, TAU);
-      const r = rand(35, 70);
+      const r = rand(25, 55);
       const p = new THREE.Vector3(this.player.pos.x + Math.cos(angle)*r, 0, this.player.pos.z + Math.sin(angle)*r);
       p.x = clamp(p.x, -100, 100); p.z = clamp(p.z, -100, 100);
       this.zombies.push(new Zombie(this, p, pick(['common','common','runner','common','tank'])));
@@ -2178,7 +2273,7 @@ class Game {
     requestAnimationFrame(this.animate);
     const dt = Math.min(this.clock.getDelta(), 0.05);
     if (this.state === 'playing') this.update(dt);
-    else if (this.state === 'paused') this.updateCamera(dt);
+    else if (this.state === 'paused' || this.state === 'shelter') this.updateCamera(dt);
     this.renderer.render(this.scene, this.camera);
   }
 }
