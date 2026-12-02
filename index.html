@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d0f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>DEAD ZONE: SURVIVAL</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <div id="hud" class="hud hidden">
+      <div class="hud-left">
+        <div class="brand">
+          <span class="brand-title">DEAD ZONE</span>
+          <span class="brand-sub">SURVIVAL PROTOTYPE</span>
+        </div>
+        <div class="stat-bars">
+          <div class="stat-row"><span class="stat-label">VIDA</span><div class="bar"><div id="bar-health" class="bar-fill health"></div></div><span id="val-health" class="stat-val">100</span></div>
+          <div class="stat-row"><span class="stat-label">FOME</span><div class="bar"><div id="bar-hunger" class="bar-fill hunger"></div></div><span id="val-hunger" class="stat-val">100</span></div>
+          <div class="stat-row"><span class="stat-label">SEDE</span><div class="bar"><div id="bar-thirst" class="bar-fill thirst"></div></div><span id="val-thirst" class="stat-val">100</span></div>
+          <div class="stat-row"><span class="stat-label">ENERGIA</span><div class="bar"><div id="bar-energy" class="bar-fill energy"></div></div><span id="val-energy" class="stat-val">100</span></div>
+          <div class="stat-row"><span class="stat-label">TEMP</span><div class="bar"><div id="bar-temp" class="bar-fill temp"></div></div><span id="val-temp" class="stat-val">37°</span></div>
+        </div>
+        <div id="status-effects" class="status-effects"></div>
+      </div>
+
+      <div class="hud-top">
+        <div id="time-panel" class="panel-chip">Dia 1 • 08:00 • Céu limpo</div>
+        <div id="zone-panel" class="panel-chip">Zona: Bairro Residencial</div>
+        <div id="objective-panel" class="panel-chip">Objetivo: Explore e sobreviva</div>
+      </div>
+
+      <div class="hud-right">
+        <div class="minimap-wrap">
+          <canvas id="minimap" width="180" height="180"></canvas>
+          <div class="minimap-label">MAPA</div>
+        </div>
+        <div class="status-panel">
+          <div class="status-line"><span>Arma</span><strong id="weapon-name">Faca</strong></div>
+          <div class="status-line"><span>Munição</span><strong id="ammo-name">—</strong></div>
+          <div class="status-line"><span>Ruído</span><strong id="noise-name">Baixo</strong></div>
+          <div class="status-line"><span>Veículo</span><strong id="vehicle-name">A pé</strong></div>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div id="prompt" class="prompt hidden"></div>
+        <div class="help-bar">
+          <span><kbd>WASD</kbd> mover</span>
+          <span><kbd>Mouse</kbd> mirar</span>
+          <span><kbd>Clique</kbd> atacar/atirar</span>
+          <span><kbd>E</kbd> interagir</span>
+          <span><kbd>I</kbd> inventário</span>
+          <span><kbd>F</kbd> veículo</span>
+          <span><kbd>Shift</kbd> correr</span>
+          <span><kbd>Ctrl</kbd> agachar</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="inventory" class="inventory hidden">
+      <div class="inventory-panel">
+        <div class="inventory-header">
+          <div>
+            <h2>Inventário</h2>
+            <p id="inventory-weight">Peso: 0 / 25 kg</p>
+          </div>
+          <button id="close-inventory" class="btn">Fechar [I]</button>
+        </div>
+        <div class="inventory-grid">
+          <div class="inv-section">
+            <h3>Mochila</h3>
+            <div id="inventory-items" class="item-list"></div>
+          </div>
+          <div class="inv-section">
+            <h3>Equipado / Detalhes</h3>
+            <div id="inventory-detail" class="item-detail">Selecione um item.</div>
+            <div class="equip-slots">
+              <div class="slot"><span>Primária</span><strong id="slot-primary">—</strong></div>
+              <div class="slot"><span>Secundária</span><strong id="slot-secondary">Faca</strong></div>
+              <div class="slot"><span>Roupa</span><strong id="slot-clothes">Jaqueta rasgada</strong></div>
+              <div class="slot"><span>Mochila</span><strong id="slot-bag">Mochila pequena</strong></div>
+            </div>
+            <div class="inv-actions">
+              <button id="btn-use" class="btn">Usar</button>
+              <button id="btn-equip" class="btn">Equipar</button>
+              <button id="btn-drop" class="btn danger">Descartar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="overlay" class="overlay">
+      <div class="menu-card">
+        <p class="eyebrow">JOGO 3D DE SOBREVIVÊNCIA PÓS-APOCALÍPTICA</p>
+        <h1>DEAD ZONE<br><span>SURVIVAL</span></h1>
+        <p class="menu-text">
+          Explore um mundo devastado, saqueie construções, gerencie recursos, evite hordas e decida em quem confiar.
+          Cada bala, cada lata de comida e cada decisão importa.
+        </p>
+        <div class="menu-grid">
+          <div class="menu-feature"><strong>Mundo aberto</strong><span>Cidades, estradas, veículos e abrigos abandonados.</span></div>
+          <div class="menu-feature"><strong>Sobrevivência</strong><span>Fome, sede, energia, ferimentos e recursos limitados.</span></div>
+          <div class="menu-feature"><strong>Perigo dinâmico</strong><span>Zumbis reagem a som; sobreviventes podem ajudar ou trair.</span></div>
+          <div class="menu-feature"><strong>Progressão</strong><span>Loot, inventário, veículos, combate e ciclo dia/noite.</span></div>
+        </div>
+        <div class="menu-actions">
+          <button id="start-game" class="btn primary">Iniciar sobrevivência</button>
+          <button id="resume-game" class="btn hidden">Continuar</button>
+        </div>
+        <p class="menu-hint">Protótipo jogável em Three.js. Para melhor resultado, rode com um servidor local.</p>
+      </div>
+    </div>
+
+    <div id="death-screen" class="overlay hidden">
+      <div class="menu-card death-card">
+        <p class="eyebrow">VOCÊ NÃO SOBREVIVEU</p>
+        <h1>FIM DA<br><span>LINHA</span></h1>
+        <p id="death-reason" class="menu-text">A zona morta reclamou mais uma vítima.</p>
+        <div class="menu-actions">
+          <button id="restart-game" class="btn primary">Recomeçar</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="notifications" class="notifications"></div>
+
+    <div id="touch-controls" class="touch-controls hidden" aria-hidden="true">
+      <div class="touch-left">
+        <div id="joy-move" class="joystick">
+          <div class="joy-base"></div>
+          <div id="joy-move-knob" class="joy-knob"></div>
+        </div>
+      </div>
+      <div class="touch-right">
+        <div class="touch-actions">
+          <button id="btn-fire" class="touch-btn fire">ATIRAR</button>
+          <button id="btn-interact" class="touch-btn">E</button>
+          <button id="btn-vehicle" class="touch-btn">F</button>
+          <button id="btn-inventory" class="touch-btn">INV</button>
+          <button id="btn-run" class="touch-btn toggle">RUN</button>
+        </div>
+        <div id="joy-aim" class="joystick aim">
+          <div class="joy-base"></div>
+          <div id="joy-aim-knob" class="joy-knob"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+  </script>
+</body>
+</html>
