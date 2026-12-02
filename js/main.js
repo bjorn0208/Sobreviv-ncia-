@@ -1051,11 +1051,11 @@ class Player {
     if (input.down('KeyS')) mz += 1;
     if (input.down('KeyA')) mx -= 1;
     if (input.down('KeyD')) mx += 1;
-    // Touch: strafe left/right relative to facing direction
-    if (Math.abs(input.touch.moveX) > 0.01) {
-      const strafe = input.touch.moveX;
-      mx += Math.cos(this.dir) * strafe;
-      mz += -Math.sin(this.dir) * strafe;
+    // Touch: forward/back relative to facing direction
+    if (Math.abs(input.touch.moveZ) > 0.01) {
+      const fwd = -input.touch.moveZ; // up on joystick = forward
+      mx += Math.sin(this.dir) * fwd;
+      mz += Math.cos(this.dir) * fwd;
     }
     const len = Math.hypot(mx, mz) || 1;
     if (len > 1) { mx /= len; mz /= len; }
