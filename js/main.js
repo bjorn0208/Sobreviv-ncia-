@@ -403,6 +403,19 @@ class World {
     this.addRoad(35, 55, 78, 8, 0);          // to Base Militar
     this.addRoad(70, 28, 8, 62, 0);          // Base Militar connector
 
+    // Postes ao longo das ruas
+    for (const r of this.roads) {
+      const len = Math.max(r.w, r.d);
+      const steps = Math.floor(len / 18);
+      for (let i = 0; i <= steps; i++) {
+        const t = (i / Math.max(1, steps) - 0.5) * (len - 8);
+        const alongX = r.w > r.d;
+        const px = r.x + (alongX ? t : (r.w/2 + 1.8) * (i % 2 === 0 ? 1 : -1));
+        const pz = r.z + (alongX ? (r.d/2 + 1.8) * (i % 2 === 0 ? 1 : -1) : t);
+        if (!this.isBlocked(px, pz, 1.5)) this.addLightPole(px, pz);
+      }
+    }
+
     // ---- Cidade de Ashfall ----
     this.addBuilding({ x: -12, z: -14, w: 11, d: 9, h: 5.2, color: 0x6e6a63, roof: 0x45423d, name: 'Mercado Central', type: 'market' });
     this.addBuilding({ x: 14, z: -12, w: 14, d: 11, h: 5.5, color: 0x59656f, roof: 0x39434b, name: 'Delegacia de Ashfall', type: 'police' });
@@ -457,7 +470,7 @@ class World {
     for (let i = 0; i < 30; i++) this.addStreetDetails(rand(-90,90), rand(-90,90));
 
     // Interactable vehicles by region
-    this.addVehicle({ x: 6, z: 8, rot: 0.2, name: 'Sedan Abandonado', type: 'car', fuel: rand(0, 35), condition: pick(['ok','nofuel','damaged','locked']), color: 0x5d6b75 });
+    this.addVehicle({ x: 10, z: 12, rot: 0.2, name: 'Sedan Funcionando', type: 'car', fuel: 65, condition: 'ok', color: 0x5d6b75 });
     this.addVehicle({ x: -52, z: -44, rot: -1.2, name: 'Caminhonete da Vila', type: 'truck', fuel: rand(10, 60), condition: pick(['ok','nofuel','damaged']), color: 0x6a4a3a });
     this.addVehicle({ x: 22, z: -6, rot: 1.5, name: 'Viatura Policial', type: 'police', fuel: rand(0, 25), condition: pick(['nofuel','damaged','locked']), color: 0x2e3e52 });
     this.addVehicle({ x: -10, z: 22, rot: 0.7, name: 'Ambulância', type: 'ambulance', fuel: rand(5, 40), condition: pick(['nofuel','ok','damaged']), color: 0xc9ced3 });
@@ -977,7 +990,14 @@ class Player {
     let accel = 0;
     if (input.down('KeyW')) accel += 1;
     if (input.down('KeyS')) accel -= 0.7;
-    const turn = (input.down('KeyA') ? 1 : 0) - (input.down('KeyD') ? 1 : 0);
+    let turn = (input.down('KeyA') ? 1 : 0) - (input.down('KeyD') ? 1 : 0);
+    // Touch joystick support
+    if (Math.abs(input.touch.moveX) > 0.05 || Math.abs(input.touch.moveZ) > 0.05) {
+      accel += clamp(-input.touch.moveZ, -0.8, 1);
+      turn += clamp(-input.touch.moveX, -1, 1);
+    }
+    accel = clamp(accel, -1, 1);
+    turn = clamp(turn, -1, 1);
 
     if (v.fuel <= 0 || v.condition === 'damaged') accel = 0;
     v.speed += accel * dt * 8;
@@ -1373,8 +1393,8 @@ class Game {
     this.npcs = [];
     this.spawnInitialEntities();
     this.streetLightPool = [];
-    for (let i = 0; i < 6; i++) {
-      const pl = new THREE.PointLight(0xffd38a, 0, 18, 2);
+    for (let i = 0; i < 14; i++) {
+      const pl = new THREE.PointLight(0xffd38a, 0, 22, 2);
       pl.position.set(0, -100, 0);
       this.scene.add(pl);
       this.streetLightPool.push(pl);
@@ -1741,10 +1761,10 @@ class Game {
 
     let daylight = clamp(Math.sin(sunAngle), 0, 1);
     const nightFactor = 1 - daylight;
-    this.sun.intensity = lerp(0.02, 1.25, daylight);
-    this.hemi.intensity = lerp(0.08, 0.72, daylight);
-    this.moon.intensity = lerp(0.45, 0.0, daylight);
-    this.nightAmbient.intensity = lerp(0.22, 0.0, daylight);
+    this.sun.intensity = lerp(0.04, 1.25, daylight);
+    this.hemi.intensity = lerp(0.22, 0.72, daylight);
+    this.moon.intensity = lerp(0.55, 0.0, daylight);
+    this.nightAmbient.intensity = lerp(0.35, 0.0, daylight);
 
     // Flashlight follows player
     const ppos = this.player.vehicle ? this.player.vehicle.pos : this.player.pos;
@@ -1752,9 +1772,9 @@ class Game {
     this.flashlight.position.set(ppos.x, 3.2, ppos.z);
     this.flashlight.target.position.set(ppos.x + aimDir.x * 8, 0.5, ppos.z + aimDir.z * 8);
     this.flashlight.target.updateMatrixWorld();
-    this.flashlight.intensity = nightFactor > 0.45 ? lerp(0, 55, (nightFactor - 0.45) / 0.55) : 0;
+    this.flashlight.intensity = nightFactor > 0.45 ? lerp(0, 45, (nightFactor - 0.45) / 0.55) : 0;
     this.playerGlow.position.set(ppos.x, 2.6, ppos.z);
-    this.playerGlow.intensity = nightFactor > 0.4 ? 0.8 * nightFactor : 0.05;
+    this.playerGlow.intensity = nightFactor > 0.4 ? 1.1 * nightFactor : 0.08;
 
     // Dynamic street pole lights (nearest pool)
     if (this.streetLightPool) {
@@ -1798,15 +1818,15 @@ class Game {
     }
 
     const skyDay = new THREE.Color(0x8ea3b0);
-    const skyNight = new THREE.Color(0x05080d);
+    const skyNight = new THREE.Color(0x101824);
     const skyDusk = new THREE.Color(0x2a3442);
     let sky = skyNight.clone().lerp(skyDusk, clamp(daylight * 2, 0, 1));
     sky = sky.lerp(skyDay, clamp((daylight - 0.5) * 2, 0, 1));
     this.scene.background = sky;
     this.scene.fog.color.copy(sky);
     const weatherDensity = this.weather.type === 'storm' ? 0.022 : this.weather.type === 'rain' ? 0.017 : this.weather.type === 'fog' ? 0.03 : 0.011;
-    this.scene.fog.density = lerp(0.028, weatherDensity, daylight * 0.7 + 0.3);
-    this.renderer.toneMappingExposure = lerp(0.85, 1.08, daylight);
+    this.scene.fog.density = lerp(0.018, weatherDensity, daylight * 0.7 + 0.3);
+    this.renderer.toneMappingExposure = lerp(1.05, 1.12, daylight);
   }
 
   updateAim() {
