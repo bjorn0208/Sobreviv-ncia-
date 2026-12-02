@@ -350,6 +350,7 @@ class World {
     this.interactables = [];
     this.lootContainers = [];
     this.vehicles = [];
+    this.roads = [];
     this.spawns = { zombies: [], npcs: [], player: new THREE.Vector3(0, 0, 8) };
     this.buildings = [];
     this.groundY = 0;
@@ -476,7 +477,7 @@ class World {
     this.addLootContainer({ x: 30, z: 20, type: 'street', name: 'Caixa de suprimentos' });
 
     // Spawn points distributed by regions
-    this.spawns.player = new THREE.Vector3(-55, 0, -55);
+    this.spawns.player = new THREE.Vector3(5, 0, 5); // cidade, próximo à estrada principal
     for (const r of this.regions) {
       for (let i = 0; i < 8; i++) {
         const a = rand(0, TAU), d = rand(5, r.r);
@@ -493,6 +494,7 @@ class World {
   }
 
   addRoad(x, z, w, d, rot) {
+    this.roads.push({x,z,w,d,rot});
     const road = new THREE.Mesh(
       new THREE.PlaneGeometry(w, d),
       new THREE.MeshStandardMaterial({ color: 0x2e3135, roughness: 0.95 })
@@ -511,6 +513,13 @@ class World {
       dash.position.set(x + (w > d ? t : 0), 0.03, z + (w > d ? 0 : t));
       this.scene.add(dash);
     }
+  }
+
+  isOnRoad(x, z, margin = 2) {
+    for (const r of this.roads) {
+      if (Math.abs(x - r.x) < r.w / 2 + margin && Math.abs(z - r.z) < r.d / 2 + margin) return true;
+    }
+    return false;
   }
 
   addBuilding({ x, z, w, d, h, color, roof, name, type }) {
@@ -565,6 +574,7 @@ class World {
 
   addTree(x, z) {
     if (this.isBlocked(x, z, 2)) return;
+    if (this.isOnRoad(x, z, 1)) return;
     const group = new THREE.Group();
     group.position.set(x, 0, z);
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2.2, 6), new THREE.MeshStandardMaterial({ color: 0x4a3728, roughness: 1 }));
@@ -593,6 +603,7 @@ class World {
 
   addAbandonedCar(x, z, rot) {
     if (this.isBlocked(x, z, 4)) return;
+    if (this.isOnRoad(x, z, 0)) return;
     const color = pick([0x5b646c, 0x6b4a3d, 0x485a48, 0x6d6658, 0x3f4b5a]);
     const group = new THREE.Group();
     group.position.set(x, 0, z);
@@ -718,14 +729,20 @@ class World {
 
   addStreetDetails(x, z) {
     if (this.isBlocked(x, z, 1.2)) return;
+    const onRoad = this.isOnRoad(x, z, 2.5);
     const r = Math.random();
+    if (onRoad) {
+      // keep roads clear for movement
+      if (r < 0.08) this.addPropBox(x, z, 0.5, 0.2, 0.5, 0x5a564f);
+      return;
+    }
     if (r < 0.18) this.addPropBox(x, z, 0.5, 0.5, 0.5, 0x5a564f);
     else if (r < 0.30) this.addPropBox(x, z, 0.8, 0.4, 0.6, 0x6b6257);
     else if (r < 0.40) this.addLightPole(x, z);
     else if (r < 0.48) this.addBarricade(x, z);
     else if (r < 0.56) this.addDumpster(x, z);
     else if (r < 0.62) this.addBench(x, z);
-    else if (r < 0.68) this.addPropBox(x, z, 1.2, 0.2, 0.8, 0x3a3a3a); // mattress/debris
+    else if (r < 0.68) this.addPropBox(x, z, 1.2, 0.2, 0.8, 0x3a3a3a);
   }
 
   addPropBox(x, z, w, h, d, color) {
@@ -1910,7 +1927,10 @@ class Game {
       this.day = d.day || 1; this.timeOfDay = d.timeOfDay || 480; this.weather.type = d.weather || 'clear';
       if (d.player) {
         const p = d.player;
-        this.player.pos.set(p.pos?.x||0,0,p.pos?.z||0);
+        const lx = p.pos?.x ?? 5, lz = p.pos?.z ?? 5;
+        // migrate old spawn to city
+        if (Math.hypot(lx - (-55), lz - (-55)) < 5) { this.player.pos.set(5,0,5); }
+        else { this.player.pos.set(lx,0,lz); }
         this.player.health=p.health??100; this.player.hunger=p.hunger??100; this.player.thirst=p.thirst??100; this.player.energy=p.energy??100;
         this.player.temperature=p.temperature??37; this.player.sleep=p.sleep??100; this.player.bleeding=p.bleeding??0; this.player.infection=p.infection??0; this.player.fracture=p.fracture??0;
         if (Array.isArray(p.inventory)) this.player.inventory = p.inventory.map(id => ITEM_DEFS[id] ? createItem(id) : null).filter(Boolean);
