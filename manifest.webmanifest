@@ -2,7 +2,7 @@
   "name": "DEAD ZONE: SURVIVAL",
   "short_name": "Dead Zone",
   "description": "Protótipo 3D de sobrevivência zumbi em mundo aberto.",
-  "start_url": "./index.html",
+  "start_url": "./game.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0b0d0f",
