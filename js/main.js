@@ -1885,8 +1885,8 @@ class Game {
     if (!this.audio.ctx) return;
     if (this.audio.ctx.state === 'suspended') this.audio.ctx.resume().catch(()=>{});
     const windy = this.weather.type === 'storm' ? 0.08 : this.weather.type === 'rain' ? 0.05 : 0.025;
-    this.audio.windGain.gain.targetAtTime(windy, this.audio.ctx.currentTime, 0.5);
-    this.audio.filter.frequency.targetAtTime(this.weather.type === 'fog' ? 500 : 900, this.audio.ctx.currentTime, 0.5);
+    this.audio.windGain.gain.setTargetAtTime(windy, this.audio.ctx.currentTime, 0.5);
+    this.audio.filter.frequency.setTargetAtTime(this.weather.type === 'fog' ? 500 : 900, this.audio.ctx.currentTime, 0.5);
     this.audio.nextGroan -= dt;
     if (this.audio.nextGroan <= 0) {
       this.audio.nextGroan = rand(8, 18);
