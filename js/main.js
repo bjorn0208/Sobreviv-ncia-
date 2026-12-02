@@ -132,29 +132,34 @@ class Input {
     };
 
     bindJoy('joy-move', 'joy-move-knob', (x, y) => { this.touch.moveX = 0; this.touch.moveZ = y; }, () => { this.touch.moveX = 0; this.touch.moveZ = 0; });
-    // Free Fire style look: drag on look area
-    const lookArea = document.getElementById('look-area');
-    if (lookArea) {
-      let lookId = null, lastX = 0, lastY = 0;
-      lookArea.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        const t = e.changedTouches[0];
-        lookId = t.identifier; lastX = t.clientX; lastY = t.clientY;
-      }, { passive: false });
-      lookArea.addEventListener('touchmove', (e) => {
-        e.preventDefault();
-        for (const t of e.changedTouches) {
-          if (t.identifier !== lookId) continue;
-          const dx = t.clientX - lastX;
-          const dy = t.clientY - lastY;
-          lastX = t.clientX; lastY = t.clientY;
-          this.touch.lookDeltaX = (this.touch.lookDeltaX || 0) + dx;
-          this.touch.lookDeltaY = (this.touch.lookDeltaY || 0) + dy;
-        }
-      }, { passive: false });
-      const lookEnd = (e) => { for (const t of e.changedTouches) if (t.identifier === lookId) { lookId = null; } };
-      lookArea.addEventListener('touchend', lookEnd); lookArea.addEventListener('touchcancel', lookEnd);
-    }
+    // Free Fire style look: drag on right side of screen
+    this.touch.lookDeltaX = 0; this.touch.lookDeltaY = 0;
+    let lookId = null, lastX = 0, lastY = 0;
+    const isLookTouch = (t) => {
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      if (!el) return t.clientX > window.innerWidth * 0.45;
+      if (el.closest('#joy-move, .touch-actions, button, .hud-topbar, .inventory, .overlay, #shelter-panel')) return false;
+      return t.clientX > window.innerWidth * 0.45;
+    };
+    window.addEventListener('touchstart', (e) => {
+      for (const t of e.changedTouches) {
+        if (lookId !== null) continue;
+        if (isLookTouch(t)) { lookId = t.identifier; lastX = t.clientX; lastY = t.clientY; }
+      }
+    }, { passive: true });
+    window.addEventListener('touchmove', (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier !== lookId) continue;
+        const dx = t.clientX - lastX;
+        const dy = t.clientY - lastY;
+        lastX = t.clientX; lastY = t.clientY;
+        this.touch.lookDeltaX = (this.touch.lookDeltaX || 0) + dx;
+        this.touch.lookDeltaY = (this.touch.lookDeltaY || 0) + dy;
+      }
+    }, { passive: true });
+    const lookEnd = (e) => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; };
+    window.addEventListener('touchend', lookEnd, { passive: true });
+    window.addEventListener('touchcancel', lookEnd, { passive: true });
 
     const bindBtn = (id, onDown, onUp) => {
       const el = document.getElementById(id);
