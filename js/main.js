@@ -564,21 +564,22 @@ class World {
     door.position.set(0, 1.2, d / 2 + 0.1);
     group.add(door);
 
-    // simple interior (visible when roof hidden)
+    // interior (visible when roof hidden)
     const interior = new THREE.Group();
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.6, d - 0.6), new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.95 }));
     floor.rotation.x = -Math.PI / 2; floor.position.y = 0.05; floor.receiveShadow = true; interior.add(floor);
-    // bed
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(3,w-2), Math.min(2,d-2)), new THREE.MeshStandardMaterial({ color: 0x6a3b32, roughness: 1 }));
+    rug.rotation.x = -Math.PI / 2; rug.position.y = 0.06; interior.add(rug);
     const bed = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 1.2), new THREE.MeshStandardMaterial({ color: 0x6b4b3b, roughness: 0.9 }));
     bed.position.set(-w/2 + 1.8, 0.25, -d/2 + 1.2); bed.castShadow = true; interior.add(bed);
     const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 0.8), new THREE.MeshStandardMaterial({ color: 0xcfc7b8, roughness: 1 }));
     pillow.position.set(-w/2 + 1.0, 0.55, -d/2 + 1.2); interior.add(pillow);
-    // table
     const table = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.9), new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 0.95 }));
     table.position.set(w/2 - 1.6, 0.35, 0); table.castShadow = true; interior.add(table);
-    // cabinet/locker
     const cabinet = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.6, 0.6), new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.9 }));
     cabinet.position.set(w/2 - 1.2, 0.8, -d/2 + 1.0); cabinet.castShadow = true; interior.add(cabinet);
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.6, 0.8), new THREE.MeshStandardMaterial({ color: 0x7a6248, roughness: 1 }));
+    crate.position.set(-w/2 + 1.4, 0.3, d/2 - 1.4); crate.castShadow = true; interior.add(crate);
     interior.visible = false;
     group.add(interior);
 
@@ -603,6 +604,11 @@ class World {
     this.scene.add(group);
     this.colliders.push({ x, z, w: w + 0.2, d: d + 0.2, isBuilding: true, doorW: 2.0, doorH: 2.6 });
     this.buildings.push({ x, z, w, d, h, name, type, group, windows, roofMesh, interior });
+    // loot inside building
+    if (['house','market','police','hospital','gas','bunker','workshop'].includes(type)) {
+      this.addLootContainer({ x: x + w*0.2, z: z, type, name: `Suprimentos: ${name}` });
+      if (type === 'house') this.addLootContainer({ x: x - w*0.15, z: z + d*0.1, type: 'house', name: `Munição: ${name}` });
+    }
   }
 
   addTree(x, z) {
@@ -738,7 +744,7 @@ class World {
 
   generateLoot(type) {
     const table = {
-      house: ['food','water','dirtyWater','bandage','cloth','bat','parts','seeds','painkiller'],
+      house: ['food','water','dirtyWater','bandage','cloth','bat','parts','seeds','painkiller','ammo9mm','ammo9mm'],
       market: ['food','food','water','water','bandage','cloth','dirtyWater','seeds'],
       police: ['pistol','ammo9mm','ammo9mm','bandage','shotgun','ammoShell'],
       hospital: ['medkit','bandage','bandage','water','antibiotics','painkiller','splint'],
@@ -829,8 +835,15 @@ class World {
       const hw = c.w / 2 + radius;
       const hd = c.d / 2 + radius;
       if (Math.abs(x - cx) < hw && Math.abs(z - cz) < hd) {
-        // permitir passar pelas portas/entrar nos prédios
-        if (c.isBuilding) continue;
+        if (c.isBuilding) {
+          const innerW = c.w/2 - 0.35;
+          const innerD = c.d/2 - 0.35;
+          const insideInterior = Math.abs(x - cx) < innerW && Math.abs(z - cz) < innerD;
+          const doorHalf = (c.doorW || 2) / 2 + 0.1;
+          const frontZ = cz + (c.d / 2);
+          const atDoor = Math.abs(x - cx) < doorHalf && Math.abs(z - frontZ) < 1.2;
+          if (insideInterior || atDoor) continue;
+        }
         return c;
       }
     }
@@ -854,6 +867,11 @@ function makeCharacter({ bodyColor = 0x556b2f, skin = 0xc9a07a, shirt = 0x445566
   head.position.y = 2.15;
   head.castShadow = true;
   group.add(head);
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x222222 });
+  const eye1 = new THREE.Mesh(new THREE.BoxGeometry(0.06,0.05,0.02), eyeMat);
+  const eye2 = eye1.clone();
+  eye1.position.set(-0.09,0.04,0.23); eye2.position.set(0.09,0.04,0.23);
+  head.add(eye1); head.add(eye2);
   const legGeo = new THREE.BoxGeometry(0.24, 0.9, 0.24);
   const lLeg = new THREE.Mesh(legGeo, matPants); lLeg.position.set(-0.18, 0.45, 0); lLeg.castShadow = true; group.add(lLeg);
   const rLeg = new THREE.Mesh(legGeo, matPants); rLeg.position.set(0.18, 0.45, 0); rLeg.castShadow = true; group.add(rLeg);
@@ -869,9 +887,22 @@ function makeCharacter({ bodyColor = 0x556b2f, skin = 0xc9a07a, shirt = 0x445566
 }
 
 function makeZombie() {
-  const g = makeCharacter({ shirt: pick([0x5a6b52, 0x6b5a5a, 0x5c5f66]), pants: pick([0x2f3338, 0x3d3a32, 0x2a2f2a]), skin: pick([0x8fa07a, 0x7f9270, 0x97a088]) });
-  // blood tint
-  g.traverse(o => { if (o.isMesh && o.material && o.material.color) { if (chance(0.3)) o.material = o.material.clone(); } });
+  const g = makeCharacter({ shirt: pick([0x5a6b52, 0x6b5a5a, 0x5c5f66, 0x4a3f3f]), pants: pick([0x2f3338, 0x3d3a32, 0x2a2f2a]), skin: pick([0x7f9470, 0x8a9a78, 0x6f8565]) });
+  const p = g.userData.parts;
+  if (p.lArm) p.lArm.rotation.x = -1.2;
+  if (p.rArm) p.rArm.rotation.x = -1.2;
+  if (p.head) {
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0x551111, emissiveIntensity: 0.6 });
+    const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.06,0.06,0.02), eyeMat);
+    const e2 = e1.clone();
+    e1.position.set(-0.1, 0.05, 0.23); e2.position.set(0.1, 0.05, 0.23);
+    p.head.add(e1); p.head.add(e2);
+  }
+  // blood stains
+  const blood = new THREE.MeshStandardMaterial({ color: 0x5a1a1a, roughness: 1 });
+  const stain = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.2,0.05), blood);
+  stain.position.set(0, 1.5, 0.24);
+  g.add(stain);
   return g;
 }
 
@@ -926,6 +957,35 @@ class Player {
     this.muzzleLight.position.set(0, 1.6, 0);
     this.group.add(this.muzzleLight);
     this.muzzleTimer = 0;
+    this.weaponMesh = null;
+    this.updateWeaponMesh();
+  }
+
+  updateWeaponMesh() {
+    if (this.weaponMesh) { this.group.remove(this.weaponMesh); this.weaponMesh = null; }
+    const w = this.equipped;
+    if (!w) return;
+    const g = new THREE.Group();
+    if (w.ammoType) {
+      // gun
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.9), new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.5, metalness: 0.7 }));
+      body.position.set(0.35, 1.25, 0.55);
+      g.add(body);
+      const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.5), new THREE.MeshStandardMaterial({ color: 0x444444, roughness: 0.4, metalness: 0.8 }));
+      barrel.position.set(0.35, 1.28, 1.05);
+      g.add(barrel);
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.28, 0.12), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.9 }));
+      grip.position.set(0.35, 1.05, 0.35);
+      g.add(grip);
+    } else {
+      // melee
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,0.5,6), new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: 1 }));
+      handle.position.set(0.45, 1.2, 0.45); handle.rotation.x = Math.PI/2; g.add(handle);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.02, 0.5), new THREE.MeshStandardMaterial({ color: 0xaaaaaa, roughness: 0.3, metalness: 0.9 }));
+      blade.position.set(0.45, 1.2, 0.85); g.add(blade);
+    }
+    this.weaponMesh = g;
+    this.group.add(g);
   }
 
   getWeight() {
@@ -1110,6 +1170,9 @@ class Player {
       this.ammo[w.ammoType]--;
       this.muzzleTimer = 0.06;
       this.makeNoise(w.noise);
+      const originB = this.pos.clone().add(new THREE.Vector3(0, 1.3, 0));
+      const dirB = aimPoint ? new THREE.Vector3(aimPoint.x - originB.x, 0, aimPoint.z - originB.z).normalize() : new THREE.Vector3(Math.sin(this.dir), 0, Math.cos(this.dir));
+      this.game.spawnBullet(originB, dirB, w.range);
     } else {
       this.makeNoise(w.noise || 2);
     }
@@ -1425,6 +1488,7 @@ class Game {
     this.saveTimer = 30;
     this.minimapTimer = 0;
     this.shelter = null; // { building, locked, hasBed }
+    this.bullets = [];
     this.audio = { ctx: null, master: null, wind: null, windGain: null };
 
     this.raycaster = new THREE.Raycaster();
@@ -1645,6 +1709,7 @@ class Game {
       this.player.inventory = this.player.inventory.filter(i => i.uid !== item.uid);
     }
     this.player.equipped = item;
+    this.player.updateWeaponMesh();
     this.ui.selectedItemUid = null;
     this.ui.notify(`${item.name} equipada.`, 'good');
     this.ui.renderInventory(this.player);
@@ -1840,11 +1905,11 @@ class Game {
     const h = Math.floor(mins / 60);
     const m = Math.floor(mins % 60);
     const clock = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
-    const isNight = h >= 20 || h < 5;
-    const period = isNight ? 'Noite' : h < 7 ? 'Amanhecer' : h > 17 ? 'Entardecer' : 'Dia';
+    const isNight = h >= 19 || h < 6;
+    const period = isNight ? 'Noite' : h >= 12 && h < 17 ? 'Tarde' : 'Dia';
     const wMap = { clear: 'Céu limpo', rain: 'Chuva', fog: 'Neblina', storm: 'Tempestade' };
     const weather = `${period} • ${wMap[this.weather?.type] || 'Céu limpo'}`;
-    return { day: this.day, clock, weather, isNight, h };
+    return { day: this.day, clock, weather, isNight, h, period };
   }
 
   getZoneName(pos) {
@@ -1859,7 +1924,7 @@ class Game {
   }
 
   updateDayNight(dt) {
-    this.timeOfDay += dt * 12; // ciclo completo ~2 minutos reais
+    this.timeOfDay += dt * 4.8; // ciclo completo ~5 minutos reais
     if (this.timeOfDay >= 24 * 60) { this.timeOfDay -= 24 * 60; this.day++; this.ui.notify(`Dia ${this.day} começou.`, 'warn'); }
     const t = this.getTimeInfo();
     const h = t.h + (this.timeOfDay % 60) / 60;
@@ -2171,6 +2236,31 @@ class Game {
     }
   }
 
+  spawnBullet(origin, dir, range=20) {
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.08, 0.6),
+      new THREE.MeshBasicMaterial({ color: 0xfff2a0 })
+    );
+    mesh.position.copy(origin);
+    mesh.rotation.y = Math.atan2(dir.x, dir.z);
+    this.scene.add(mesh);
+    this.bullets.push({ mesh, dir: dir.clone(), life: range / 60, speed: 60 });
+  }
+
+  updateBullets(dt) {
+    for (let i = this.bullets.length - 1; i >= 0; i--) {
+      const b = this.bullets[i];
+      b.life -= dt;
+      b.mesh.position.addScaledVector(b.dir, b.speed * dt);
+      if (b.life <= 0) {
+        this.scene.remove(b.mesh);
+        b.mesh.geometry.dispose?.();
+        b.mesh.material.dispose?.();
+        this.bullets.splice(i, 1);
+      }
+    }
+  }
+
   updateBuildingVisibility() {
     const p = this.player.vehicle ? this.player.vehicle.pos : this.player.pos;
     for (const b of this.world.buildings) {
@@ -2271,6 +2361,7 @@ class Game {
     this.updateAim();
     this.player.update(dt, this.input, this.aimPoint);
     this.updateBuildingVisibility();
+    this.updateBullets(dt);
 
     const clicked = this.input.consumeClick();
     const wantsFire = clicked || this.input.touch.fire || (this.input.mouseDown && this.input.isTouch);
