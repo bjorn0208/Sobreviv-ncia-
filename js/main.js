@@ -541,10 +541,8 @@ class World {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
 
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, d),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0.02 })
-    );
+    const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0.02, transparent: true, opacity: 1 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bodyMat);
     body.position.y = h / 2;
     body.castShadow = true;
     body.receiveShadow = true;
@@ -603,7 +601,7 @@ class World {
 
     this.scene.add(group);
     this.colliders.push({ x, z, w: w + 0.2, d: d + 0.2, isBuilding: true, doorW: 2.0, doorH: 2.6 });
-    this.buildings.push({ x, z, w, d, h, name, type, group, windows, roofMesh, interior });
+    this.buildings.push({ x, z, w, d, h, name, type, group, windows, roofMesh, interior, bodyMat });
     // loot inside building
     if (['house','market','police','hospital','gas','bunker','workshop'].includes(type)) {
       this.addLootContainer({ x: x + w*0.2, z: z, type, name: `Suprimentos: ${name}` });
@@ -2264,9 +2262,10 @@ class Game {
   updateBuildingVisibility() {
     const p = this.player.vehicle ? this.player.vehicle.pos : this.player.pos;
     for (const b of this.world.buildings) {
-      const inside = Math.abs(p.x - b.x) < b.w/2 - 0.2 && Math.abs(p.z - b.z) < b.d/2 - 0.2;
+      const inside = Math.abs(p.x - b.x) < b.w/2 - 0.05 && Math.abs(p.z - b.z) < b.d/2 - 0.05;
       if (b.roofMesh) b.roofMesh.visible = !inside;
       if (b.interior) b.interior.visible = inside;
+      if (b.bodyMat) { b.bodyMat.opacity = inside ? 0.18 : 1; b.bodyMat.needsUpdate = true; }
     }
   }
 
